@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>3D Hotel Lobby Corridor</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #111; }
+  canvas { display: block; }
+  #info {
+    position: absolute; top: 10px; left: 10px; color: #fff;
+    font-family: Arial, sans-serif; font-size: 13px;
+    background: rgba(0,0,0,0.55); padding: 6px 10px; border-radius: 6px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="info">Drag to look around • Scroll to zoom • Hotel Corridor (10 Doors Left, 10 Doors Right)</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------- Scene Setup ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x141210);
+scene.fog = new THREE.Fog(0x141210, 14, 34);
+
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(0, 1.75, 11.2);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.4, -2);
+controls.enableDamping = true;
+controls.minDistance = 0.5;
+controls.maxDistance = 18;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.update();
+
+// ---------- Corridor Dimensions ----------
+const CW = 4.4;   // Width (X)
+const CL = 24.0;  // Length (Z: -12 to +12)
+const CH = 3.2;   // Height (Y)
+
+// ---------- Procedural Textures ----------
+function makeCarpetTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  // Rich deep burgundy/navy hotel carpet with gold border motif
+  ctx.fillStyle = '#3b1d26';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle woven noise
+  for (let i = 0; i < 4000; i++) {
+    ctx.fillStyle = `rgba(255,220,180,${Math.random() * 0.035})`;
+    ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+  }
+
+  // Gold side runner stripes
+  ctx.fillStyle = '#b8944a';
+  ctx.fillRect(28, 0, 12, 512);
+  ctx.fillRect(472, 0, 12, 512);
+  ctx.fillStyle = '#d4af63';
+  ctx.fillRect(48, 0, 4, 512);
+  ctx.fillRect(460, 0, 4, 512);
+
+  // Diamond center pattern
+  ctx.strokeStyle = 'rgba(212, 175, 99, 0.35)';
+  ctx.lineWidth = 3;
+  for (let y = 0; y < 512; y += 128) {
+    ctx.beginPath();
+    ctx.moveTo(256, y + 14);
+    ctx.lineTo(350, y + 64);
+    ctx.lineTo(256, y + 114);
+    ctx.lineTo(162, y + 64);
+    ctx.closePath();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(256, y + 64, 12, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 6);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeMarbleTileTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ebe6dc';
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 35; i++) {
+    ctx.strokeStyle = `rgba(170, 160, 145, ${Math.random() * 0.25})`;
+    ctx.lineWidth = Math.random() * 2 + 0.5;
+    ctx.beginPath();
+    const x = Math.random() * 512, y = Math.random() * 512;
+    ctx.moveTo(x, y);
+    ctx.bezierCurveTo(x + 80, y - 40, x + 160, y + 60, x + 240, y + (Math.random() - 0.5) * 80);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#c8c0b4';
+  ctx.lineWidth = 3;
+  for (let i = 0; i <= 512; i += 128) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 10);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeWallpaperTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#e8dfd1';
+  ctx.fillRect(0, 0, 256, 256);
+  // Subtle vertical damask stripes
+  for (let x = 0; x < 256; x += 32) {
+    ctx.fillStyle = 'rgba(200, 185, 160, 0.25)';
+    ctx.fillRect(x, 0, 16, 256);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(12, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeRoomNumberTex(num) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1d1b18';
+  ctx.fillRect(0, 0, 128, 64);
+  ctx.strokeStyle = '#d4af63';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(4, 4, 120, 56);
+  ctx.fillStyle = '#f5e4bc';
+  ctx.font = 'bold 34px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(num), 64, 34);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// ---------- Materials ----------
+const marbleMat = new THREE.MeshStandardMaterial({ map: makeMarbleTileTexture(), roughness: 0.22, metalness: 0.08 });
+const carpetMat = new THREE.MeshStandardMaterial({ map: makeCarpetTexture(), roughness: 0.92 });
+const wallMat = new THREE.MeshStandardMaterial({ map: makeWallpaperTexture(), roughness: 0.8 });
+const wainscotMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.55 });
+const trimMat = new THREE.MeshStandardMaterial({ color: 0xf2ece1, roughness: 0.5 });
+const doorWoodMat = new THREE.MeshStandardMaterial({ color: 0x5c3824, roughness: 0.45 });
+const doorInsetMat = new THREE.MeshStandardMaterial({ color: 0x482b1b, roughness: 0.55 });
+const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af63, metalness: 0.88, roughness: 0.24 });
+const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x2a2826, metalness: 0.75, roughness: 0.35 });
+
+// ---------- Floor & Runner Carpet ----------
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(CW, CL), marbleMat);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const runner = new THREE.Mesh(new THREE.PlaneGeometry(2.6, CL - 0.6), carpetMat);
+runner.rotation.x = -Math.PI / 2;
+runner.position.y = 0.008;
+runner.receiveShadow = true;
+scene.add(runner);
+
+// ---------- Ceiling & Crown Molding ----------
+const ceiling = new THREE.Mesh(
+  new THREE.PlaneGeometry(CW, CL),
+  new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.9 })
+);
+ceiling.rotation.x = Math.PI / 2;
+ceiling.position.y = CH;
+scene.add(ceiling);
+
+// Recessed ceiling trim strips
+for (const side of [-1, 1]) {
+  const crown = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, CL), trimMat);
+  crown.position.set(side * (CW / 2 - 0.07), CH - 0.07, 0);
+  scene.add(crown);
+}
+
+// ---------- Side Walls & Wainscoting ----------
+function makeWall(w, h, x, y, z, rotY, mat) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  m.position.set(x, y, z);
+  m.rotation.y = rotY;
+  m.receiveShadow = true;
+  scene.add(m);
+}
+makeWall(CL, CH, -CW / 2, CH / 2, 0, Math.PI / 2, wallMat);
+makeWall(CL, CH, CW / 2, CH / 2, 0, -Math.PI / 2, wallMat);
+makeWall(CW, CH, 0, CH / 2, -CL / 2, 0, wallMat); // far end wall
+makeWall(CW, CH, 0, CH / 2, CL / 2, Math.PI, wallMat); // behind camera wall
+
+// Lower wood wainscoting + baseboards
+for (const side of [-1, 1]) {
+  const wx = side * (CW / 2 - 0.015);
+  const wainscot = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.95, CL), wainscotMat);
+  wainscot.position.set(wx, 0.475, 0);
+  wainscot.receiveShadow = true;
+  scene.add(wainscot);
+
+  const chairRail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, CL), brassMat);
+  chairRail.position.set(wx, 0.96, 0);
+  scene.add(chairRail);
+
+  const baseboard = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.12, CL), darkMetalMat);
+  baseboard.position.set(wx, 0.06, 0);
+  scene.add(baseboard);
+}
+
+// ---------- Helper: Hotel Room Door ----------
+function makeHotelDoor(roomNum, side, zPos) {
+  const g = new THREE.Group();
+  const DOOR_W = 0.92;
+  const DOOR_H = 2.15;
+  const FRAME_T = 0.07;
+
+  // Frame
+  const topFrame = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W + FRAME_T * 2, FRAME_T, 0.09), trimMat);
+  topFrame.position.set(0, DOOR_H + FRAME_T / 2, 0);
+  g.add(topFrame);
+
+  for (const s of [-1, 1]) {
+    const sideFrame = new THREE.Mesh(new THREE.BoxGeometry(FRAME_T, DOOR_H + FRAME_T, 0.09), trimMat);
+    sideFrame.position.set(s * (DOOR_W / 2 + FRAME_T / 2), DOOR_H / 2, 0);
+    g.add(sideFrame);
+  }
+
+  // Door Slab
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(DOOR_W, DOOR_H, 0.05), doorWoodMat);
+  slab.position.set(0, DOOR_H / 2, 0.015);
+  slab.castShadow = true;
+  slab.receiveShadow = true;
+  g.add(slab);
+
+  // Decorative Recessed Panels
+  for (const p of [
+    { y: 0.45, h: 0.56 },
+    { y: 1.15, h: 0.52 },
+    { y: 1.76, h: 0.42 }
+  ]) {
+    const inset = new THREE.Mesh(new THREE.BoxGeometry(0.62, p.h, 0.012), doorInsetMat);
+    inset.position.set(0, p.y, 0.042);
+    g.add(inset);
+
+    const goldLine = new THREE.Mesh(new THREE.BoxGeometry(0.64, p.h + 0.02, 0.006), brassMat);
+    goldLine.position.set(0, p.y, 0.04);
+    g.add(goldLine);
+  }
+
+  // Brass Lever Handle + Keycard Lock Escutcheon
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.016), brassMat);
+  plate.position.set(-DOOR_W / 2 + 0.12, 1.0, 0.048);
+  g.add(plate);
+
+  const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.13, 12), brassMat);
+  lever.rotation.z = Math.PI / 2;
+  lever.position.set(-DOOR_W / 2 + 0.175, 1.0, 0.075);
+  g.add(lever);
+
+  const keycardSlot = new THREE.Mesh(
+    new THREE.BoxGeometry(0.04, 0.06, 0.01),
+    new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3 })
+  );
+  keycardSlot.position.set(-DOOR_W / 2 + 0.12, 1.07, 0.056);
+  g.add(keycardSlot);
+
+  // Peephole
+  const peep = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.01, 10), brassMat);
+  peep.rotation.x = Math.PI / 2;
+  peep.position.set(0, 1.56, 0.046);
+  g.add(peep);
+
+  // Room Number Plaque above door
+  const numTex = makeRoomNumberTex(roomNum);
+  const plaque = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.11, 0.016),
+    new THREE.MeshStandardMaterial({ map: numTex, roughness: 0.35 })
+  );
+  plaque.position.set(0, DOOR_H + FRAME_T + 0.14, 0.02);
+  g.add(plaque);
+
+  // Position on Left (-1) or Right (+1) wall
+  if (side === -1) {
+    g.position.set(-CW / 2 + 0.03, 0, zPos);
+    g.rotation.y = Math.PI / 2;
+  } else {
+    g.position.set(CW / 2 - 0.03, 0, zPos);
+    g.rotation.y = -Math.PI / 2;
+  }
+  return g;
+}
+
+// Place 10 doors on LEFT wall (101-110) and 10 doors on RIGHT wall (111-120)
+const startZ = -9.9;
+const spacingZ = 2.2;
+for (let i = 0; i < 10; i++) {
+  const z = startZ + i * spacingZ;
+  scene.add(makeHotelDoor(101 + i, -1, z));
+  scene.add(makeHotelDoor(111 + i, 1, z));
+}
+
+// ---------- Wall Sconces between Doors ----------
+function makeSconce(x, z, rotY) {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.04), brassMat);
+  g.add(base);
+
+  const shade = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.085, 0.18, 16),
+    new THREE.MeshStandardMaterial({
+      color: 0xfff3d4,
+      emissive: 0xffc870,
+      emissiveIntensity: 1.4,
+      roughness: 0.5
+    })
+  );
+  shade.position.set(0, 0.08, 0.09);
+  g.add(shade);
+
+  g.position.set(x, 2.05, z);
+  g.rotation.y = rotY;
+  return g;
+}
+
+for (let i = 0; i < 9; i++) {
+  const midZ = startZ + i * spacingZ + spacingZ / 2;
+  scene.add(makeSconce(-CW / 2 + 0.04, midZ, Math.PI / 2));
+  scene.add(makeSconce(CW / 2 - 0.04, midZ, -Math.PI / 2));
+}
+
+// ---------- Far End Elevator Lobby Feature ----------
+const elevFrame = new THREE.Mesh(new THREE.BoxGeometry(1.75, 2.35, 0.08), darkMetalMat);
+elevFrame.position.set(0, 1.175, -CL / 2 + 0.05);
+scene.add(elevFrame);
+
+const elevDoorMat = new THREE.MeshStandardMaterial({ color: 0xb8bcc0, metalness: 0.9, roughness: 0.22 });
+for (const s of [-1, 1]) {
+  const eDoor = new THREE.Mesh(new THREE.BoxGeometry(0.76, 2.2, 0.03), elevDoorMat);
+  eDoor.position.set(s * 0.39, 1.1, -CL / 2 + 0.09);
+  scene.add(eDoor);
+}
+
+// Overhead Chandelier Fixtures & Warm Lights down the Corridor
+for (let z = -8; z <= 8; z += 4) {
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 12, 24), brassMat);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.set(0, CH - 0.35, z);
+  scene.add(ring);
+
+  const globe = new THREE.Mesh(
+    new THREE.SphereGeometry(0.14, 16, 12),
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xffe4b5,
+      emissiveIntensity: 1.8
+    })
+  );
+  globe.position.set(0, CH - 0.35, z);
+  scene.add(globe);
+
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.35, 8), brassMat);
+  rod.position.set(0, CH - 0.175, z);
+  scene.add(rod);
+
+  const pt = new THREE.PointLight(0xffdfad, 1.45, 9, 1.6);
+  pt.position.set(0, CH - 0.55, z);
+  scene.add(pt);
+}
+
+scene.add(new THREE.AmbientLight(0xfff0d8, 0.32));
+
+// ---------- Resize Handler ----------
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- Animation Loop ----------
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
