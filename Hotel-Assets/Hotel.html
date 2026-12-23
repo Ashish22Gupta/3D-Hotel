@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>5-Star Grand Hotel Exterior</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #000; }
+  canvas { display: block; }
+  #info {
+    position: absolute; top: 10px; left: 10px; color: #fff;
+    font-family: Georgia, serif; font-size: 14px;
+    background: rgba(0,0,0,0.5); padding: 8px 14px; border-radius: 6px;
+    pointer-events: none;
+    border: 1px solid rgba(212,162,76,0.4);
+  }
+  #title {
+    position: absolute; top: 10px; right: 10px; color: #d4a24c;
+    font-family: Georgia, serif; font-size: 20px; font-style: italic;
+    background: rgba(0,0,0,0.5); padding: 8px 16px; border-radius: 6px;
+    pointer-events: none;
+    letter-spacing: 2px;
+    border: 1px solid rgba(212,162,76,0.5);
+  }
+</style>
+</head>
+<body>
+<div id="info">Drag to look around • Scroll to zoom • Grand 5-Star Hotel Exterior</div>
+<div id="title">✦ THE ROYAL PALACE ✦</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------- Scene ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0a1a);
+scene.fog = new THREE.Fog(0x0a0a1a, 80, 250);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 500);
+camera.position.set(55, 25, 60);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 12, 0);
+controls.enableDamping = true;
+controls.minDistance = 20;
+controls.maxDistance = 150;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.update();
+
+const clock = new THREE.Clock();
+
+// ---------- Hotel Dimensions ----------
+const FLOORS = 10;
+const FLOOR_H = 3.5;
+const HOTEL_H = FLOORS * FLOOR_H;
+const HOTEL_W = 50;
+const HOTEL_D = 35;
+const ROOMS_PER_SIDE = 10;
+
+// ---------- Procedural Textures ----------
+function makeFacadeTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, '#f5e6c8');
+  g.addColorStop(0.5, '#e8d4a8');
+  g.addColorStop(1, '#d4b888');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 5000; i++) {
+    ctx.fillStyle = `rgba(${140 + Math.random()*40}, ${120 + Math.random()*40}, ${80 + Math.random()*40}, ${Math.random()*0.15})`;
+    ctx.fillRect(Math.random()*512, Math.random()*512, 2, 2);
+  }
+  for (let y = 0; y < 512; y += 64) {
+    ctx.strokeStyle = 'rgba(100, 80, 50, 0.2)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, y); ctx.lineTo(512, y);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeWindowTexture(lit = true) {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#3a2a1a';
+  ctx.fillRect(0, 0, 64, 128);
+  const g = ctx.createLinearGradient(0, 0, 0, 128);
+  if (lit) {
+    g.addColorStop(0, '#ffd888');
+    g.addColorStop(0.5, '#ffaa44');
+    g.addColorStop(1, '#cc7722');
+  } else {
+    g.addColorStop(0, '#2a3a4a');
+    g.addColorStop(1, '#1a2a3a');
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(4, 4, 56, 120);
+  ctx.fillStyle = '#3a2a1a';
+  ctx.fillRect(30, 4, 4, 120);
+  ctx.fillRect(4, 62, 56, 4);
+  if (lit) {
+    ctx.fillStyle = 'rgba(255, 220, 150, 0.3)';
+    ctx.fillRect(4, 4, 10, 120);
+    ctx.fillRect(50, 4, 10, 120);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeMarbleTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f0e8d8';
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 50; i++) {
+    ctx.strokeStyle = `rgba(${180 + Math.random()*40}, ${160 + Math.random()*40}, ${130 + Math.random()*40}, ${Math.random()*0.3})`;
+    ctx.lineWidth = Math.random() * 1.5 + 0.3;
+    ctx.beginPath();
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    ctx.moveTo(x, y);
+    ctx.bezierCurveTo(
+      x + (Math.random()-0.5)*200, y + (Math.random()-0.5)*100,
+      x + (Math.random()-0.5)*200, y + (Math.random()-0.5)*100,
+      Math.random()*512, Math.random()*512
+    );
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(120, 100, 70, 0.4)';
+  ctx.lineWidth = 2;
+  const ts = 128;
+  for (let x = 0; x <= 512; x += ts) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
+  }
+  for (let y = 0; y <= 512; y += ts) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(10, 10);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeRoofTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#3a2a1a';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 16) {
+    const offset = (y/16) % 2 === 0 ? 0 : 16;
+    for (let x = -16; x < 256; x += 32) {
+      ctx.fillStyle = `rgb(${70 + Math.random()*20}, ${50 + Math.random()*20}, ${30 + Math.random()*20})`;
+      ctx.fillRect(x + offset, y, 30, 14);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(8, 6);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeGrassTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#2a4a1a';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 8000; i++) {
+    const shade = 40 + Math.random()*60;
+    ctx.fillStyle = `rgba(${shade}, ${shade+30}, ${shade-10}, ${Math.random()*0.5})`;
+    ctx.fillRect(Math.random()*256, Math.random()*256, 1, 3);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(20, 20);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeWaterTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 20, 128, 128, 180);
+  g.addColorStop(0, '#6ab8e8');
+  g.addColorStop(0.5, '#3a88c8');
+  g.addColorStop(1, '#1a4a7a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  // Ripples
+  for (let i = 0; i < 30; i++) {
+    ctx.strokeStyle = `rgba(255,255,255,${Math.random()*0.15})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(Math.random()*256, Math.random()*256, Math.random()*20 + 5, 0, Math.PI*2);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeDropTexture() {
+  const c = document.createElement('canvas');
+  c.width = 32; c.height = 32;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(200,230,255,1)');
+  g.addColorStop(0.5, 'rgba(150,200,255,0.6)');
+  g.addColorStop(1, 'rgba(150,200,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+}
+
+// ---------- Materials ----------
+const facadeMat = new THREE.MeshStandardMaterial({ map: makeFacadeTexture(), roughness: 0.7, metalness: 0.05 });
+const goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xd4a24c, roughness: 0.3, metalness: 0.85 });
+const marbleMat = new THREE.MeshStandardMaterial({ map: makeMarbleTexture(), roughness: 0.4, metalness: 0.1 });
+const roofMat = new THREE.MeshStandardMaterial({ map: makeRoofTexture(), roughness: 0.8 });
+const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 });
+const columnMat = new THREE.MeshStandardMaterial({ color: 0xf5f0e0, roughness: 0.3, metalness: 0.1 });
+const grassMat = new THREE.MeshStandardMaterial({ map: makeGrassTexture(), roughness: 0.9 });
+const waterTex = makeWaterTexture();
+const waterMat = new THREE.MeshStandardMaterial({ 
+  map: waterTex, color: 0x5aa8d8, roughness: 0.1, metalness: 0.4,
+  transparent: true, opacity: 0.85
+});
+
+// ---------- Ground ----------
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(300, 300),
+  grassMat
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Driveway (marble)
+const driveway = new THREE.Mesh(
+  new THREE.PlaneGeometry(80, 40),
+  marbleMat
+);
+driveway.rotation.x = -Math.PI / 2;
+driveway.position.set(0, 0.01, 30);
+driveway.receiveShadow = true;
+scene.add(driveway);
+
+// Circular fountain area
+const fountainBase = new THREE.Mesh(
+  new THREE.CylinderGeometry(6, 6, 0.3, 48),
+  marbleMat
+);
+fountainBase.position.set(0, 0.15, 35);
+fountainBase.receiveShadow = true;
+scene.add(fountainBase);
+
+// Fountain pool (realistic water)
+const fountainPool = new THREE.Mesh(
+  new THREE.CylinderGeometry(5, 5, 0.1, 48),
+  waterMat
+);
+fountainPool.position.set(0, 0.35, 35);
+scene.add(fountainPool);
+
+const fountainCenter = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.8, 1, 2, 24),
+  marbleMat
+);
+fountainCenter.position.set(0, 1.3, 35);
+fountainCenter.castShadow = true;
+scene.add(fountainCenter);
+
+// Fountain top bowl
+const fountainBowl = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.2, 0.6, 0.4, 24),
+  marbleMat
+);
+fountainBowl.position.set(0, 2.5, 35);
+fountainBowl.castShadow = true;
+scene.add(fountainBowl);
+
+// ---------- Fountain Water Jets (Particle System) ----------
+const dropTex = makeDropTexture();
+const fountainDrops = [];
+
+function makeFountainJet(x, z, height, radius) {
+  const count = 80;
+  const positions = new Float32Array(count * 3);
+  const velocities = [];
+  const lifetimes = [];
+  
+  for (let i = 0; i < count; i++) {
+    positions[i*3] = x;
+    positions[i*3+1] = 2.7;
+    positions[i*3+2] = z;
+    velocities.push({
+      x: (Math.random()-0.5) * radius * 0.3,
+      y: height * (0.8 + Math.random() * 0.4),
+      z: (Math.random()-0.5) * radius * 0.3
+    });
+    lifetimes.push(Math.random() * 2);
+  }
+  
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  
+  const mat = new THREE.PointsMaterial({
+    map: dropTex,
+    size: 0.15,
+    transparent: true,
+    opacity: 0.8,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    color: 0xaaddff
+  });
+  
+  const points = new THREE.Points(geo, mat);
+  scene.add(points);
+  
+  fountainDrops.push({ points, velocities, lifetimes, originX: x, originY: 2.7, originZ: z, height, radius });
+}
+
+// Central tall jet
+makeFountainJet(0, 35, 4, 0.3);
+// Ring of smaller jets around center
+for (let i = 0; i < 8; i++) {
+  const angle = (i / 8) * Math.PI * 2;
+  makeFountainJet(Math.cos(angle) * 2.5, 35 + Math.sin(angle) * 2.5, 2, 0.2);
+}
+
+// ---------- Main Hotel Building ----------
+const hotelGroup = new THREE.Group();
+
+const mainBody = new THREE.Mesh(
+  new THREE.BoxGeometry(HOTEL_W, HOTEL_H, HOTEL_D),
+  facadeMat
+);
+mainBody.position.y = HOTEL_H / 2;
+mainBody.castShadow = true;
+mainBody.receiveShadow = true;
+hotelGroup.add(mainBody);
+
+const roof = new THREE.Mesh(
+  new THREE.BoxGeometry(HOTEL_W + 1, 1, HOTEL_D + 1),
+  roofMat
+);
+roof.position.y = HOTEL_H + 0.5;
+roof.castShadow = true;
+hotelGroup.add(roof);
+
+for (let f = 0; f <= FLOORS; f++) {
+  const trim = new THREE.Mesh(
+    new THREE.BoxGeometry(HOTEL_W + 0.2, 0.15, HOTEL_D + 0.2),
+    goldTrimMat
+  );
+  trim.position.y = f * FLOOR_H;
+  hotelGroup.add(trim);
+}
+
+const cornice = new THREE.Mesh(
+  new THREE.BoxGeometry(HOTEL_W + 0.5, 0.4, HOTEL_D + 0.5),
+  goldTrimMat
+);
+cornice.position.y = HOTEL_H + 0.2;
+hotelGroup.add(cornice);
+
+const plinth = new THREE.Mesh(
+  new THREE.BoxGeometry(HOTEL_W + 0.3, 1, HOTEL_D + 0.3),
+  marbleMat
+);
+plinth.position.y = 0.5;
+plinth.castShadow = true;
+plinth.receiveShadow = true;
+hotelGroup.add(plinth);
+
+// ---------- Windows (FRONT & BACK ONLY - removed from left/right sides) ----------
+const WINDOW_W = 1.8;
+const WINDOW_H = 2.4;
+const windowLitTex = makeWindowTexture(true);
+const windowDarkTex = makeWindowTexture(false);
+
+function addWindowsOnSide(side, floorCount, roomsPerFloor) {
+  const spacing = HOTEL_W / (roomsPerFloor + 1);
+  
+  for (let f = 0; f < floorCount; f++) {
+    for (let r = 0; r < roomsPerFloor; r++) {
+      const lit = Math.random() > 0.25;
+      const tex = lit ? windowLitTex : windowDarkTex;
+      
+      const win = new THREE.Mesh(
+        new THREE.PlaneGeometry(WINDOW_W, WINDOW_H),
+        new THREE.MeshStandardMaterial({ 
+          map: tex, 
+          emissive: lit ? 0xffaa44 : 0x000000,
+          emissiveIntensity: lit ? 0.6 : 0,
+          roughness: 0.3
+        })
+      );
+      
+      const yPos = f * FLOOR_H + FLOOR_H/2 + 0.3;
+      
+      if (side === 'front') {
+        win.position.set(-HOTEL_W/2 + spacing * (r + 1), yPos, HOTEL_D/2 + 0.01);
+        win.rotation.y = 0;
+      } else if (side === 'back') {
+        win.position.set(-HOTEL_W/2 + spacing * (r + 1), yPos, -HOTEL_D/2 - 0.01);
+        win.rotation.y = Math.PI;
+      }
+      
+      const frame = new THREE.Mesh(
+        new THREE.BoxGeometry(WINDOW_W + 0.2, WINDOW_H + 0.2, 0.08),
+        goldTrimMat
+      );
+      frame.position.copy(win.position);
+      frame.rotation.copy(win.rotation);
+      const dir = new THREE.Vector3(0, 0, -0.04).applyEuler(win.rotation);
+      frame.position.add(dir);
+      
+      const sill = new THREE.Mesh(
+        new THREE.BoxGeometry(WINDOW_W + 0.3, 0.1, 0.2),
+        marbleMat
+      );
+      sill.position.copy(win.position);
+      sill.rotation.copy(win.rotation);
+      const sillDir = new THREE.Vector3(0, -WINDOW_H/2 - 0.05, 0.1).applyEuler(win.rotation);
+      sill.position.add(sillDir);
+      
+      hotelGroup.add(frame);
+      hotelGroup.add(sill);
+      hotelGroup.add(win);
+    }
+  }
+}
+
+// ONLY front and back windows (no left/right)
+addWindowsOnSide('front', FLOORS, ROOMS_PER_SIDE);
+addWindowsOnSide('back', FLOORS, ROOMS_PER_SIDE);
+
+// ---------- Grand Entrance ----------
+const porticoGroup = new THREE.Group();
+porticoGroup.position.set(0, 0, HOTEL_D/2);
+
+const porticoRoof = new THREE.Mesh(
+  new THREE.BoxGeometry(14, 0.5, 5),
+  marbleMat
+);
+porticoRoof.position.set(0, FLOOR_H + 0.5, 2.5);
+porticoRoof.castShadow = true;
+porticoGroup.add(porticoRoof);
+
+const porticoTrim = new THREE.Mesh(
+  new THREE.BoxGeometry(14.2, 0.2, 5.2),
+  goldTrimMat
+);
+porticoTrim.position.set(0, FLOOR_H + 0.8, 2.5);
+porticoGroup.add(porticoTrim);
+
+const pedimentGeo = new THREE.ConeGeometry(7, 2, 4);
+const pediment = new THREE.Mesh(pedimentGeo, marbleMat);
+pediment.rotation.y = Math.PI / 4;
+pediment.scale.set(1, 0.3, 0.7);
+pediment.position.set(0, FLOOR_H + 1.8, 2.5);
+pediment.castShadow = true;
+porticoGroup.add(pediment);
+
+for (let i = 0; i < 6; i++) {
+  const col = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.4, 0.45, FLOOR_H, 20),
+    columnMat
+  );
+  col.position.set(-6 + i * 2.4, FLOOR_H/2, 4.5);
+  col.castShadow = true;
+  porticoGroup.add(col);
+  
+  const colBase = new THREE.Mesh(
+    new THREE.BoxGeometry(1.1, 0.3, 1.1),
+    marbleMat
+  );
+  colBase.position.set(-6 + i * 2.4, 0.15, 4.5);
+  porticoGroup.add(colBase);
+  
+  const colCap = new THREE.Mesh(
+    new THREE.BoxGeometry(1.1, 0.3, 1.1),
+    goldTrimMat
+  );
+  colCap.position.set(-6 + i * 2.4, FLOOR_H, 4.5);
+  porticoGroup.add(colCap);
+}
+
+for (let side of [-1.2, 1.2]) {
+  const door = new THREE.Mesh(
+    new THREE.BoxGeometry(2, 3.5, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.5 })
+  );
+  door.position.set(side, 1.75, 0.05);
+  porticoGroup.add(door);
+  
+  const doorFrame = new THREE.Mesh(
+    new THREE.BoxGeometry(2.2, 3.7, 0.05),
+    goldTrimMat
+  );
+  doorFrame.position.set(side, 1.85, 0.02);
+  porticoGroup.add(doorFrame);
+  
+  const handle = new THREE.Mesh(
+    new THREE.SphereGeometry(0.08, 12, 12),
+    goldTrimMat
+  );
+  handle.position.set(side + (side > 0 ? -0.7 : 0.7), 1.75, 0.15);
+  porticoGroup.add(handle);
+}
+
+for (let s = 0; s < 4; s++) {
+  const step = new THREE.Mesh(
+    new THREE.BoxGeometry(14 - s*0.5, 0.2, 0.5),
+    marbleMat
+  );
+  step.position.set(0, 0.1 + s*0.2, 5 + s*0.5);
+  step.receiveShadow = true;
+  porticoGroup.add(step);
+}
+
+const signCanvas = document.createElement('canvas');
+signCanvas.width = 512; signCanvas.height = 64;
+const sctx = signCanvas.getContext('2d');
+sctx.fillStyle = '#1a1a1a';
+sctx.fillRect(0, 0, 512, 64);
+sctx.fillStyle = '#d4a24c';
+sctx.font = 'italic bold 36px Georgia';
+sctx.textAlign = 'center';
+sctx.textBaseline = 'middle';
+sctx.fillText('✦ THE ROYAL PALACE ✦', 256, 32);
+const signTex = new THREE.CanvasTexture(signCanvas);
+signTex.colorSpace = THREE.SRGBColorSpace;
+
+const signBoard = new THREE.Mesh(
+  new THREE.PlaneGeometry(6, 0.75),
+  new THREE.MeshStandardMaterial({ 
+    map: signTex, emissive: 0xd4a24c, emissiveIntensity: 0.3 
+  })
+);
+signBoard.position.set(0, FLOOR_H + 0.5, 5.01);
+porticoGroup.add(signBoard);
+
+hotelGroup.add(porticoGroup);
+
+// ---------- Corner Lift Tower ----------
+const liftTower = new THREE.Group();
+liftTower.position.set(HOTEL_W/2 - 2, 0, -HOTEL_D/2 + 2);
+
+const towerBody = new THREE.Mesh(
+  new THREE.BoxGeometry(4, HOTEL_H + 2, 4),
+  facadeMat
+);
+towerBody.position.y = (HOTEL_H + 2) / 2;
+towerBody.castShadow = true;
+liftTower.add(towerBody);
+
+for (let f = 0; f <= FLOORS; f++) {
+  const tTrim = new THREE.Mesh(
+    new THREE.BoxGeometry(4.2, 0.15, 4.2),
+    goldTrimMat
+  );
+  tTrim.position.y = f * FLOOR_H;
+  liftTower.add(tTrim);
+}
+
+const towerTop = new THREE.Mesh(
+  new THREE.SphereGeometry(2.5, 24, 16, 0, Math.PI*2, 0, Math.PI/2),
+  goldTrimMat
+);
+towerTop.position.y = HOTEL_H + 2;
+towerTop.castShadow = true;
+liftTower.add(towerTop);
+
+const spire = new THREE.Mesh(
+  new THREE.ConeGeometry(0.2, 2, 12),
+  goldTrimMat
+);
+spire.position.y = HOTEL_H + 4;
+liftTower.add(spire);
+
+const liftIndicator = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.5, 0.6),
+  new THREE.MeshStandardMaterial({ 
+    color: 0xff3030, emissive: 0xff3030, emissiveIntensity: 1.5 
+  })
+);
+liftIndicator.position.set(0, HOTEL_H - 1, 2.01);
+liftTower.add(liftIndicator);
+
+const liftCanvas = document.createElement('canvas');
+liftCanvas.width = 128; liftCanvas.height = 64;
+const lctx = liftCanvas.getContext('2d');
+lctx.fillStyle = '#000000';
+lctx.fillRect(0, 0, 128, 64);
+lctx.fillStyle = '#ff3030';
+lctx.font = 'bold 40px Arial';
+lctx.textAlign = 'center';
+lctx.textBaseline = 'middle';
+lctx.fillText('LIFT', 64, 32);
+const liftTex = new THREE.CanvasTexture(liftCanvas);
+liftTex.colorSpace = THREE.SRGBColorSpace;
+const liftLabel = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.4, 0.5),
+  new THREE.MeshBasicMaterial({ map: liftTex })
+);
+liftLabel.position.set(0, HOTEL_H - 1, 2.02);
+liftTower.add(liftLabel);
+
+hotelGroup.add(liftTower);
+
+// ---------- Rooftop Elements ----------
+const rooftopGroup = new THREE.Group();
+rooftopGroup.position.y = HOTEL_H + 1;
+
+const pool = new THREE.Mesh(
+  new THREE.BoxGeometry(15, 0.3, 8),
+  waterMat.clone()
+);
+pool.position.set(-8, 0.15, 0);
+rooftopGroup.add(pool);
+
+const poolEdge = new THREE.Mesh(
+  new THREE.BoxGeometry(15.5, 0.5, 8.5),
+  marbleMat
+);
+poolEdge.position.set(-8, 0, 0);
+rooftopGroup.add(poolEdge);
+
+for (let i = 0; i < 5; i++) {
+  const lounger = new THREE.Mesh(
+    new THREE.BoxGeometry(0.8, 0.3, 2),
+    new THREE.MeshStandardMaterial({ color: 0xf5f0e0, roughness: 0.6 })
+  );
+  lounger.position.set(5 + i * 1.5, 0.3, -2);
+  rooftopGroup.add(lounger);
+}
+
+const umbrella = new THREE.Mesh(
+  new THREE.ConeGeometry(1.5, 0.5, 16),
+  new THREE.MeshStandardMaterial({ color: 0xcc3333, roughness: 0.7 })
+);
+umbrella.position.set(8, 2, -2);
+rooftopGroup.add(umbrella);
+
+const umbrellaPole = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.05, 0.05, 2, 8),
+  darkMat
+);
+umbrellaPole.position.set(8, 1, -2);
+rooftopGroup.add(umbrellaPole);
+
+hotelGroup.add(rooftopGroup);
+
+scene.add(hotelGroup);
+
+// ---------- REALISTIC TREES ----------
+function makeRealisticTree(x, z, type = 'oak') {
+  const tree = new THREE.Group();
+  
+  if (type === 'oak') {
+    // Trunk - tapered with texture
+    const trunkGeo = new THREE.CylinderGeometry(0.25, 0.4, 3, 12);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 0.95 });
+    const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+    trunk.position.y = 1.5;
+    trunk.castShadow = true;
+    tree.add(trunk);
+    
+    // Branches (small cylinders)
+    for (let i = 0; i < 3; i++) {
+      const branch = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.1, 1, 8),
+        trunkMat
+      );
+      const angle = (i / 3) * Math.PI * 2;
+      branch.position.set(Math.cos(angle) * 0.3, 2.5, Math.sin(angle) * 0.3);
+      branch.rotation.z = Math.cos(angle) * 0.8;
+      branch.rotation.x = Math.sin(angle) * 0.8;
+      tree.add(branch);
+    }
+    
+    // Foliage - multiple overlapping spheres for realistic look
+    const foliageMat = new THREE.MeshStandardMaterial({ 
+      color: 0x2d5a2d, roughness: 0.9 
+    });
+    const foliagePositions = [
+      [0, 3.5, 0, 1.3],
+      [-0.6, 3.2, 0.3, 0.9],
+      [0.5, 3.3, -0.4, 1.0],
+      [0.3, 3.8, 0.5, 0.9],
+      [-0.4, 3.7, -0.5, 0.85],
+      [0, 4.2, 0, 0.8],
+      [0.7, 3.5, 0.2, 0.7]
+    ];
+    
+    foliagePositions.forEach(([fx, fy, fz, fr]) => {
+      const foliage = new THREE.Mesh(
+        new THREE.SphereGeometry(fr, 12, 10),
+        foliageMat
+      );
+      foliage.position.set(fx, fy, fz);
+      foliage.scale.y = 0.85;
+      foliage.castShadow = true;
+      tree.add(foliage);
+    });
+    
+    // Highlight foliage (lighter green on top)
+    const highlightMat = new THREE.MeshStandardMaterial({ 
+      color: 0x4a8a3a, roughness: 0.9 
+    });
+    const highlight = new THREE.Mesh(
+      new THREE.SphereGeometry(0.7, 10, 8),
+      highlightMat
+    );
+    highlight.position.set(0.2, 4.0, 0.1);
+    highlight.scale.y = 0.7;
+    tree.add(highlight);
+    
+  } else if (type === 'palm') {
+    // Palm trunk with rings
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.95 });
+    
+    // Segmented trunk
+    for (let i = 0; i < 8; i++) {
+      const seg = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28 - i*0.01, 0.3 - i*0.01, 0.8, 12),
+        trunkMat
+      );
+      seg.position.y = 0.4 + i * 0.8;
+      seg.castShadow = true;
+      tree.add(seg);
+    }
+    
+    // Coconuts
+    const coconutMat = new THREE.MeshStandardMaterial({ color: 0x4a2a1a, roughness: 0.8 });
+    for (let i = 0; i < 3; i++) {
+      const coconut = new THREE.Mesh(
+        new THREE.SphereGeometry(0.12, 10, 10),
+        coconutMat
+      );
+      const angle = (i / 3) * Math.PI * 2;
+      coconut.position.set(Math.cos(angle) * 0.25, 6.2, Math.sin(angle) * 0.25);
+      tree.add(coconut);
+    }
+    
+    // Palm fronds - curved and drooping
+    const frondMat = new THREE.MeshStandardMaterial({ 
+      color: 0x2a6a2a, roughness: 0.8, side: THREE.DoubleSide 
+    });
+    
+    for (let i = 0; i < 9; i++) {
+      const frondGroup = new THREE.Group();
+      frondGroup.position.y = 6.5;
+      
+      // Main frond (curved using multiple segments)
+      const frondLength = 3.5;
+      const segments = 6;
+      for (let s = 0; s < segments; s++) {
+        const t = s / segments;
+        const leaflet = new THREE.Mesh(
+          new THREE.BoxGeometry(0.15 * (1 - t*0.5), 0.02, 0.6 * (1 - t*0.3)),
+          frondMat
+        );
+        leaflet.position.set(0, -t * t * 1.5, t * frondLength);
+        leaflet.rotation.x = -t * 0.6;
+        leaflet.castShadow = true;
+        frondGroup.add(leaflet);
+        
+        // Side leaflets
+        for (let side of [-1, 1]) {
+          const sideLeaf = new THREE.Mesh(
+            new THREE.BoxGeometry(0.5 * (1 - t*0.4), 0.01, 0.08),
+            frondMat
+          );
+          sideLeaf.position.set(side * 0.35, -t * t * 1.5, t * frondLength);
+          sideLeaf.rotation.x = -t * 0.6;
+          sideLeaf.rotation.z = side * 0.3;
+          frondGroup.add(sideLeaf);
+        }
+      }
+      
+      const angle = (i / 9) * Math.PI * 2;
+      frondGroup.rotation.y = angle;
+      frondGroup.rotation.x = 0.2;
+      tree.add(frondGroup);
+    }
+  }
+  
+  tree.position.set(x, 0, z);
+  return tree;
+}
+
+// Place realistic trees
+// Along driveway - mix of oak and palm
+for (let i = -3; i <= 3; i++) {
+  if (i !== 0) {
+    scene.add(makeRealisticTree(i * 8, 48, i % 2 === 0 ? 'oak' : 'palm'));
+    scene.add(makeRealisticTree(i * 8, 22, i % 2 === 0 ? 'palm' : 'oak'));
+  }
+}
+
+// Corners
+scene.add(makeRealisticTree(-HOTEL_W/2 - 4, HOTEL_D/2 + 4, 'oak'));
+scene.add(makeRealisticTree(HOTEL_W/2 + 4, HOTEL_D/2 + 4, 'palm'));
+scene.add(makeRealisticTree(-HOTEL_W/2 - 4, -HOTEL_D/2 - 4, 'palm'));
+scene.add(makeRealisticTree(HOTEL_W/2 + 4, -HOTEL_D/2 - 4, 'oak'));
+
+// Flowering bushes around fountain
+function makeBush(x, z, color = 0x2a5a2a) {
+  const bush = new THREE.Group();
+  const bushMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.9 });
+  for (let i = 0; i < 5; i++) {
+    const blob = new THREE.Mesh(
+      new THREE.SphereGeometry(0.4 + Math.random()*0.2, 10, 8),
+      bushMat
+    );
+    blob.position.set(
+      (Math.random()-0.5) * 0.6,
+      0.3 + Math.random() * 0.2,
+      (Math.random()-0.5) * 0.6
+    );
+    blob.scale.y = 0.8;
+    blob.castShadow = true;
+    bush.add(blob);
+  }
+  // Small flowers
+  const flowerColors = [0xff6688, 0xffaa44, 0xff4488, 0xffff66];
+  for (let i = 0; i < 6; i++) {
+    const flower = new THREE.Mesh(
+      new THREE.SphereGeometry(0.05, 6, 6),
+      new THREE.MeshStandardMaterial({ 
+        color: flowerColors[Math.floor(Math.random()*flowerColors.length)],
+        emissive: 0x220000,
+        emissiveIntensity: 0.3
+      })
+    );
+    flower.position.set(
+      (Math.random()-0.5) * 0.8,
+      0.4 + Math.random() * 0.3,
+      (Math.random()-0.5) * 0.8
+    );
+    bush.add(flower);
+  }
+  bush.position.set(x, 0, z);
+  return bush;
+}
+
+// Bushes around fountain
+for (let i = 0; i < 8; i++) {
+  const angle = (i / 8) * Math.PI * 2;
+  scene.add(makeBush(
+    Math.cos(angle) * 8,
+    35 + Math.sin(angle) * 8,
+    i % 2 === 0 ? 0x2a5a2a : 0x3a6a3a
+  ));
+}
+
+// ---------- REALISTIC LUXURY CARS ----------
+function makeLuxuryCar(x, z, bodyColor, rotY = 0) {
+  const car = new THREE.Group();
+  
+  const bodyMat = new THREE.MeshStandardMaterial({ 
+    color: bodyColor, roughness: 0.15, metalness: 0.85 
+  });
+  const chromeMat = new THREE.MeshStandardMaterial({ 
+    color: 0xe0e0e0, roughness: 0.1, metalness: 0.98 
+  });
+  const glassMat = new THREE.MeshStandardMaterial({ 
+    color: 0x1a2a3a, roughness: 0.05, metalness: 0.5, 
+    transparent: true, opacity: 0.7 
+  });
+  const tireMat = new THREE.MeshStandardMaterial({ 
+    color: 0x0a0a0a, roughness: 0.9 
+  });
+  const rimMat = new THREE.MeshStandardMaterial({ 
+    color: 0xc0c0c0, roughness: 0.2, metalness: 0.9 
+  });
+  
+  // Lower body (main chassis) - sleek sedan shape
+  const lowerBody = new THREE.Mesh(
+    new THREE.BoxGeometry(2.0, 0.5, 4.8),
+    bodyMat
+  );
+  lowerBody.position.y = 0.45;
+  lowerBody.castShadow = true;
+  car.add(lowerBody);
+  
+  // Hood (front, slightly lower and sloped)
+  const hood = new THREE.Mesh(
+    new THREE.BoxGeometry(1.95, 0.15, 1.5),
+    bodyMat
+  );
+  hood.position.set(0, 0.72, 1.3);
+  hood.rotation.x = -0.08; // slight slope
+  hood.castShadow = true;
+  car.add(hood);
+  
+  // Trunk (rear, sloped)
+  const trunk = new THREE.Mesh(
+    new THREE.BoxGeometry(1.95, 0.15, 1.2),
+    bodyMat
+  );
+  trunk.position.set(0, 0.72, -1.5);
+  trunk.rotation.x = 0.15;
+  trunk.castShadow = true;
+  car.add(trunk);
+  
+  // Cabin (glass area)
+  const cabin = new THREE.Mesh(
+    new THREE.BoxGeometry(1.8, 0.55, 2.2),
+    bodyMat
+  );
+  cabin.position.set(0, 1.0, -0.1);
+  cabin.castShadow = true;
+  car.add(cabin);
+  
+  // Windshield (front)
+  const windshield = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.75, 0.55),
+    glassMat
+  );
+  windshield.position.set(0, 1.05, 0.95);
+  windshield.rotation.x = -0.35;
+  car.add(windshield);
+  
+  // Rear window
+  const rearWindow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.75, 0.5),
+    glassMat
+  );
+  rearWindow.position.set(0, 1.05, -1.15);
+  rearWindow.rotation.x = 0.4;
+  rearWindow.rotation.y = Math.PI;
+  car.add(rearWindow);
+  
+  // Side windows
+  for (let side of [-1, 1]) {
+    const sideWin = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.8, 0.4),
+      glassMat
+    );
+    sideWin.position.set(side * 0.91, 1.05, -0.1);
+    sideWin.rotation.y = side * Math.PI / 2;
+    car.add(sideWin);
+  }
+  
+  // Chrome trim around windows
+  const windowTrim = new THREE.Mesh(
+    new THREE.BoxGeometry(1.85, 0.05, 2.25),
+    chromeMat
+  );
+  windowTrim.position.set(0, 1.28, -0.1);
+  car.add(windowTrim);
+  
+  // Front bumper
+  const frontBumper = new THREE.Mesh(
+    new THREE.BoxGeometry(2.05, 0.25, 0.2),
+    chromeMat
+  );
+  frontBumper.position.set(0, 0.3, 2.4);
+  car.add(frontBumper);
+  
+  // Rear bumper
+  const rearBumper = new THREE.Mesh(
+    new THREE.BoxGeometry(2.05, 0.25, 0.2),
+    chromeMat
+  );
+  rearBumper.position.set(0, 0.3, -2.4);
+  car.add(rearBumper);
+  
+  // Grille
+  const grille = new THREE.Mesh(
+    new THREE.BoxGeometry(1.2, 0.3, 0.05),
+    new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.5, metalness: 0.7 })
+  );
+  grille.position.set(0, 0.5, 2.41);
+  car.add(grille);
+  
+  // Headlights (modern LED style)
+  for (let hx of [-0.75, 0.75]) {
+    const headlight = new THREE.Mesh(
+      new THREE.BoxGeometry(0.4, 0.15, 0.08),
+      new THREE.MeshStandardMaterial({ 
+        color: 0xffffff, emissive: 0xffffcc, emissiveIntensity: 1.0,
+        roughness: 0.1, metalness: 0.3
+      })
+    );
+    headlight.position.set(hx, 0.55, 2.41);
+    car.add(headlight);
+    
+    // Headlight housing
+    const hlHousing = new THREE.Mesh(
+      new THREE.BoxGeometry(0.45, 0.2, 0.05),
+      chromeMat
+    );
+    hlHousing.position.set(hx, 0.55, 2.43);
+    car.add(hlHousing);
+  }
+  
+  // Taillights (red LED strip)
+  for (let tx of [-0.75, 0.75]) {
+    const taillight = new THREE.Mesh(
+      new THREE.BoxGeometry(0.4, 0.12, 0.05),
+      new THREE.MeshStandardMaterial({ 
+        color: 0xff2020, emissive: 0xff0000, emissiveIntensity: 0.6,
+        roughness: 0.2
+      })
+    );
+    taillight.position.set(tx, 0.55, -2.41);
+    car.add(taillight);
+  }
+  
+  // Side mirrors
+  for (let side of [-1, 1]) {
+    const mirror = new THREE.Mesh(
+      new THREE.BoxGeometry(0.15, 0.1, 0.2),
+      bodyMat
+    );
+    mirror.position.set(side * 1.05, 0.95, 0.6);
+    car.add(mirror);
+  }
+  
+  // Door lines
+  for (let side of [-1, 1]) {
+    const doorLine = new THREE.Mesh(
+      new THREE.BoxGeometry(0.01, 0.4, 2.0),
+      new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.5 })
+    );
+    doorLine.position.set(side * 1.01, 0.55, 0);
+    car.add(doorLine);
+  }
+  
+  // Wheels with detailed rims
+  for (let wx of [-1, 1]) {
+    for (let wz of [-1.5, 1.5]) {
+      const wheelGroup = new THREE.Group();
+      
+      // Tire
+      const tire = new THREE.Mesh(
+        new THREE.TorusGeometry(0.32, 0.12, 12, 20),
+        tireMat
+      );
+      tire.rotation.y = Math.PI / 2;
+      wheelGroup.add(tire);
+      
+      // Rim
+      const rim = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.22, 0.15, 16),
+        rimMat
+      );
+      rim.rotation.z = Math.PI / 2;
+      wheelGroup.add(rim);
+      
+      // Rim spokes
+      for (let s = 0; s < 5; s++) {
+        const spoke = new THREE.Mesh(
+          new THREE.BoxGeometry(0.04, 0.18, 0.04),
+          rimMat
+        );
+        const angle = (s / 5) * Math.PI * 2;
+        spoke.position.set(0, Math.sin(angle) * 0.1, Math.cos(angle) * 0.1);
+        spoke.rotation.x = angle;
+        wheelGroup.add(spoke);
+      }
+      
+      // Center cap
+      const cap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 0.16, 12),
+        chromeMat
+      );
+      cap.rotation.z = Math.PI / 2;
+      wheelGroup.add(cap);
+      
+      wheelGroup.position.set(wx * 0.95, 0.32, wz);
+      car.add(wheelGroup);
+    }
+  }
+  
+  // Roof highlight (subtle reflection)
+  const roofHighlight = new THREE.Mesh(
+    new THREE.BoxGeometry(1.7, 0.02, 2.0),
+    new THREE.MeshStandardMaterial({ 
+      color: bodyColor, roughness: 0.05, metalness: 0.95,
+      emissive: bodyColor, emissiveIntensity: 0.1
+    })
+  );
+  roofHighlight.position.set(0, 1.29, -0.1);
+  car.add(roofHighlight);
+  
+  car.position.set(x, 0, z);
+  car.rotation.y = rotY;
+  return car;
+}
+
+// Parked luxury cars (various colors)
+scene.add(makeLuxuryCar(-15, 38, 0x0a0a0a, 0)); // Black Mercedes-style
+scene.add(makeLuxuryCar(-8, 40, 0x8b0000, 0)); // Deep red
+scene.add(makeLuxuryCar(8, 40, 0xf0f0f0, 0)); // Pearl white
+scene.add(makeLuxuryCar(15, 38, 0x1a2a4a, 0)); // Dark blue
+scene.add(makeLuxuryCar(-22, 42, 0xc0c0c0, 0.1)); // Silver
+
+// ---------- WATER SPRINKLER (Lawn Irrigation) ----------
+const sprinklers = [];
+
+function makeSprinkler(x, z) {
+  const sprinklerGroup = new THREE.Group();
+  
+  // Base
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.15, 0.2, 0.1, 12),
+    new THREE.MeshStandardMaterial({ color: 0x2a5a2a, roughness: 0.7 })
+  );
+  base.position.y = 0.05;
+  sprinklerGroup.add(base);
+  
+  // Stem
+  const stem = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.03, 0.03, 0.5, 8),
+    new THREE.MeshStandardMaterial({ color: 0x4a4a4a, metalness: 0.7, roughness: 0.3 })
+  );
+  stem.position.y = 0.35;
+  sprinklerGroup.add(stem);
+  
+  // Rotating head
+  const head = new THREE.Group();
+  head.position.y = 0.6;
+  
+  const headBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.08, 0.08, 12),
+    new THREE.MeshStandardMaterial({ color: 0x3a3a3a, metalness: 0.8, roughness: 0.3 })
+  );
+  head.add(headBody);
+  
+  // Nozzles (4 directions)
+  for (let i = 0; i < 4; i++) {
+    const nozzle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.015, 0.02, 0.08, 8),
+      new THREE.MeshStandardMaterial({ color: 0x2a2a2a, metalness: 0.8 })
+    );
+    const angle = (i / 4) * Math.PI * 2;
+    nozzle.position.set(Math.cos(angle) * 0.08, 0, Math.sin(angle) * 0.08);
+    nozzle.rotation.z = Math.PI / 2;
+    nozzle.rotation.y = angle;
+    head.add(nozzle);
+  }
+  
+  sprinklerGroup.add(head);
+  
+  // Water spray particles
+  const sprayParticles = [];
+  for (let n = 0; n < 4; n++) {
+    const angle = (n / 4) * Math.PI * 2;
+    const count = 30;
+    const positions = new Float32Array(count * 3);
+    const velocities = [];
+    const lifetimes = [];
+    
+    for (let i = 0; i < count; i++) {
+      positions[i*3] = 0;
+      positions[i*3+1] = 0.6;
+      positions[i*3+2] = 0;
+      velocities.push({
+        x: Math.cos(angle) * (0.03 + Math.random() * 0.02),
+        y: 0.05 + Math.random() * 0.03,
+        z: Math.sin(angle) * (0.03 + Math.random() * 0.02)
+      });
+      lifetimes.push(Math.random() * 1.5);
+    }
+    
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    
+    const mat = new THREE.PointsMaterial({
+      map: dropTex,
+      size: 0.08,
+      transparent: true,
+      opacity: 0.6,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      color: 0xaaddff
+    });
+    
+    const points = new THREE.Points(geo, mat);
+    sprinklerGroup.add(points);
+    sprayParticles.push({ points, velocities, lifetimes, nozzleAngle: angle });
+  }
+  
+  sprinklerGroup.position.set(x, 0, z);
+  scene.add(sprinklerGroup);
+  
+  sprinklers.push({ group: sprinklerGroup, head, sprayParticles });
+}
+
+// Place sprinklers on lawn areas
+makeSprinkler(-18, 20);
+makeSprinkler(18, 20);
+makeSprinkler(-18, -20);
+makeSprinkler(18, -20);
+
+// ---------- Lighting ----------
+const moonLight = new THREE.DirectionalLight(0xaaccff, 0.4);
+moonLight.position.set(-30, 50, 30);
+moonLight.castShadow = true;
+moonLight.shadow.mapSize.set(2048, 2048);
+moonLight.shadow.camera.left = -60;
+moonLight.shadow.camera.right = 60;
+moonLight.shadow.camera.top = 60;
+moonLight.shadow.camera.bottom = -60;
+moonLight.shadow.camera.near = 0.1;
+moonLight.shadow.camera.far = 150;
+scene.add(moonLight);
+
+for (let i = -3; i <= 3; i++) {
+  const uplight = new THREE.PointLight(0xffaa44, 0.8, 15, 2);
+  uplight.position.set(i * 7, 0.5, HOTEL_D/2 + 2);
+  scene.add(uplight);
+}
+
+const entranceLight1 = new THREE.PointLight(0xffd888, 1.5, 10, 2);
+entranceLight1.position.set(0, 3, HOTEL_D/2 + 3);
+entranceLight1.castShadow = true;
+scene.add(entranceLight1);
+
+const fountainLight = new THREE.PointLight(0x4488cc, 1.2, 12, 2);
+fountainLight.position.set(0, 1, 35);
+scene.add(fountainLight);
+
+// Sprinkler area lights (soft green tint for lawn)
+for (let s of sprinklers) {
+  const sLight = new THREE.PointLight(0x88ccaa, 0.3, 8, 2);
+  sLight.position.set(s.group.position.x, 1, s.group.position.z);
+  scene.add(sLight);
+}
+
+const ambient = new THREE.AmbientLight(0x4466aa, 0.3);
+scene.add(ambient);
+
+const hemi = new THREE.HemisphereLight(0x88aacc, 0x2a1a0a, 0.4);
+scene.add(hemi);
+
+// ---------- Stars ----------
+const starsGeo = new THREE.BufferGeometry();
+const starPositions = [];
+for (let i = 0; i < 2000; i++) {
+  const r = 200;
+  const theta = Math.random() * Math.PI * 2;
+  const phi = Math.acos(Math.random() * 2 - 1);
+  starPositions.push(
+    r * Math.sin(phi) * Math.cos(theta),
+    Math.abs(r * Math.cos(phi)) + 50,
+    r * Math.sin(phi) * Math.sin(theta)
+  );
+}
+starsGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+const starsMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.5, sizeAttenuation: true, transparent: true });
+const stars = new THREE.Points(starsGeo, starsMat);
+scene.add(stars);
+
+const moon = new THREE.Mesh(
+  new THREE.SphereGeometry(5, 32, 32),
+  new THREE.MeshBasicMaterial({ color: 0xfff8e0 })
+);
+moon.position.set(-80, 80, -50);
+scene.add(moon);
+
+// ---------- Resize ----------
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- Animation ----------
+function animate() {
+  requestAnimationFrame(animate);
+  const time = clock.getElapsedTime();
+  const delta = 0.016;
+  
+  starsMat.opacity = 0.7 + 0.3 * Math.sin(time * 0.5);
+  
+  // Animate fountain water
+  fountainPool.material.map = waterTex;
+  waterTex.offset.x = time * 0.05;
+  waterTex.offset.y = time * 0.03;
+  fountainPool.material.opacity = 0.75 + 0.1 * Math.sin(time * 2);
+  
+  // Animate fountain jets
+  fountainDrops.forEach(jet => {
+    const positions = jet.points.geometry.attributes.position.array;
+    for (let i = 0; i < jet.velocities.length; i++) {
+      jet.lifetimes[i] += delta;
+      if (jet.lifetimes[i] > 2) {
+        jet.lifetimes[i] = 0;
+        positions[i*3] = jet.originX;
+        positions[i*3+1] = jet.originY;
+        positions[i*3+2] = jet.originZ;
+        jet.velocities[i].x = (Math.random()-0.5) * jet.radius * 0.3;
+        jet.velocities[i].y = jet.height * (0.8 + Math.random() * 0.4);
+        jet.velocities[i].z = (Math.random()-0.5) * jet.radius * 0.3;
+      } else {
+        const v = jet.velocities[i];
+        positions[i*3] += v.x * delta * 3;
+        positions[i*3+1] += v.y * delta * 3 - 0.015 * jet.lifetimes[i];
+        positions[i*3+2] += v.z * delta * 3;
+        v.y -= 0.05;
+      }
+    }
+    jet.points.geometry.attributes.position.needsUpdate = true;
+  });
+  
+  // Animate sprinklers
+  sprinklers.forEach(sprinkler => {
+    // Rotate head
+    sprinkler.head.rotation.y = time * 2;
+    
+    // Animate water spray
+    sprinkler.sprayParticles.forEach(spray => {
+      const positions = spray.points.geometry.attributes.position.array;
+      for (let i = 0; i < spray.velocities.length; i++) {
+        spray.lifetimes[i] += delta;
+        if (spray.lifetimes[i] > 1.5) {
+          spray.lifetimes[i] = 0;
+          positions[i*3] = 0;
+          positions[i*3+1] = 0.6;
+          positions[i*3+2] = 0;
+          const angle = spray.nozzleAngle + sprinkler.head.rotation.y;
+          spray.velocities[i].x = Math.cos(angle) * (0.03 + Math.random() * 0.02);
+          spray.velocities[i].y = 0.05 + Math.random() * 0.03;
+          spray.velocities[i].z = Math.sin(angle) * (0.03 + Math.random() * 0.02);
+        } else {
+          const v = spray.velocities[i];
+          positions[i*3] += v.x;
+          positions[i*3+1] += v.y - 0.003 * spray.lifetimes[i];
+          positions[i*3+2] += v.z;
+          v.y -= 0.008;
+        }
+      }
+      spray.points.geometry.attributes.position.needsUpdate = true;
+    });
+  });
+  
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
