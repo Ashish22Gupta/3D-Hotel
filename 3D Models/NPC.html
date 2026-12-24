@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Grand Imperial — GLB/GLTF NPC Loader</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; overflow: hidden;
+    background: #14100d;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: #fff6e6;
+    user-select: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* Floating Glassmorphic Dark & Gold HUD */
+  #hud {
+    position: absolute; top: 16px; left: 16px;
+    background: rgba(14, 16, 26, 0.80);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(212, 175, 99, 0.42);
+    border-radius: 14px;
+    padding: 14px 16px;
+    width: 310px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    z-index: 10;
+  }
+  #hud::-webkit-scrollbar { width: 5px; }
+  #hud::-webkit-scrollbar-thumb { background: rgba(212, 175, 99, 0.4); border-radius: 4px; }
+
+  #hud h1 {
+    margin: 0 0 2px 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.35px;
+    color: #f4d282;
+  }
+  .subtitle {
+    margin: 0 0 12px 0;
+    font-size: 11px;
+    color: rgba(255, 246, 230, 0.7);
+  }
+
+  .section {
+    border-top: 1px solid rgba(212, 175, 99, 0.18);
+    padding-top: 10px;
+    margin-top: 10px;
+  }
+  .section-title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.9px;
+    color: rgba(244, 210, 130, 0.85);
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  button {
+    appearance: none;
+    border: 1px solid rgba(212, 175, 99, 0.45);
+    background: rgba(30, 34, 52, 0.88);
+    color: #fff6e6;
+    font-size: 11.2px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    flex: 1 1 auto;
+  }
+  button:hover {
+    background: rgba(212, 175, 99, 0.24);
+    border-color: #f4d282;
+    color: #fff;
+  }
+  button.primary {
+    background: linear-gradient(135deg, #f3c860, #bd882c);
+    color: #161108;
+    border-color: #ffe8a3;
+  }
+  button.primary:hover {
+    filter: brightness(1.08);
+  }
+  button.active {
+    background: linear-gradient(135deg, #d4af63, #9e742d);
+    color: #141008;
+    border-color: #ffe099;
+  }
+  button:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  select {
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(212, 175, 99, 0.45);
+    background: rgba(22, 26, 40, 0.92);
+    color: #fff6e6;
+    font-size: 11.5px;
+    margin-bottom: 8px;
+    outline: none;
+  }
+  select:focus { border-color: #f4d282; }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    margin-bottom: 3px;
+    color: rgba(255, 246, 230, 0.85);
+  }
+  .slider-row span.val {
+    color: #f4d282;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: #e4b856;
+    margin: 0 0 8px 0;
+    cursor: pointer;
+  }
+
+  .check-row {
+    display: flex;
+    gap: 14px;
+    font-size: 11.2px;
+    margin-top: 6px;
+  }
+  .check-row label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    color: rgba(255, 246, 230, 0.86);
+  }
+  .check-row input[type="checkbox"] {
+    accent-color: #e4b856;
+    cursor: pointer;
+  }
+
+  #status-box {
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(8, 10, 18, 0.72);
+    border: 1px solid rgba(212, 175, 99, 0.25);
+    font-size: 10.8px;
+    line-height: 1.45;
+    color: rgba(255, 246, 230, 0.82);
+  }
+  #status-box strong { color: #f4d282; }
+
+  /* Fullscreen Drag & Drop Overlay */
+  #drop-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(14, 16, 26, 0.82);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  #drop-overlay.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .drop-card {
+    border: 2px dashed #f4d282;
+    border-radius: 20px;
+    padding: 36px 48px;
+    text-align: center;
+    background: rgba(24, 22, 18, 0.9);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  }
+  .drop-card h2 {
+    margin: 0 0 8px 0;
+    color: #f4d282;
+    font-size: 22px;
+  }
+  .drop-card p {
+    margin: 0;
+    font-size: 13px;
+    color: rgba(255, 246, 230, 0.78);
+  }
+
+  /* Message Toast (no alert()) */
+  #toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: rgba(16, 18, 28, 0.92);
+    border: 1px solid #d4af63;
+    color: #fff6e6;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-size: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: all 0.25s ease;
+    z-index: 60;
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @media (max-width: 640px) {
+    #hud {
+      width: calc(100vw - 24px);
+      left: 12px;
+      top: 12px;
+      max-height: 46vh;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- Drag-and-Drop Overlay -->
+<div id="drop-overlay">
+  <div class="drop-card">
+    <h2>Drop .GLB / .GLTF Character Here</h2>
+    <p>Auto-scaled to 1.75m, centered, grounded at y = 0, with embedded animations ready.</p>
+  </div>
+</div>
+
+<!-- Toast Feedback -->
+<div id="toast"></div>
+
+<!-- Hidden File Picker -->
+<input type="file" id="file-input" accept=".glb,.gltf" style="display:none;" />
+
+<!-- Floating Glassmorphic HUD -->
+<div id="hud">
+  <h1>The Grand Imperial — NPC Loader</h1>
+  <p class="subtitle">Drag &amp; drop any .GLB / .GLTF from Mixamo, Ready Player Me, or Sketchfab</p>
+
+  <div class="btn-row">
+    <button id="btn-load" class="primary">Load .GLB / .GLTF</button>
+    <button id="btn-reset">Clear / Reset</button>
+  </div>
+
+  <!-- Animation Controls -->
+  <div class="section">
+    <div class="section-title">Animations</div>
+    <select id="anim-select" disabled>
+      <option value="">No animations loaded</option>
+    </select>
+    <div class="btn-row" style="margin-bottom: 8px;">
+      <button id="btn-play" disabled>Pause</button>
+    </div>
+    <div class="slider-row">
+      <span>Playback Speed</span>
+      <span class="val" id="val-speed">1.0x</span>
+    </div>
+    <input type="range" id="slider-speed" min="0.1" max="2.5" step="0.1" value="1.0" />
+  </div>
+
+  <!-- Transform Controls -->
+  <div class="section">
+    <div class="section-title">Transform</div>
+    <div class="slider-row">
+      <span>Scale Multiplier</span>
+      <span class="val" id="val-scale">1.00x</span>
+    </div>
+    <input type="range" id="slider-scale" min="0.5" max="2.0" step="0.05" value="1.0" />
+
+    <div class="slider-row">
+      <span>Rotation Y</span>
+      <span class="val" id="val-rot">0°</span>
+    </div>
+    <input type="range" id="slider-rot" min="0" max="360" step="1" value="0" />
+  </div>
+
+  <!-- Camera Presets -->
+  <div class="section">
+    <div class="section-title">Camera Presets</div>
+    <div class="btn-row">
+      <button id="cam-front" class="active">Front</button>
+      <button id="cam-face">Close-Up Face</button>
+      <button id="cam-full">Full Body</button>
+      <button id="cam-back">Back View</button>
+    </div>
+  </div>
+
+  <!-- Scene & Lighting -->
+  <div class="section">
+    <div class="section-title">Lighting &amp; Scene</div>
+    <div class="btn-row">
+      <button id="btn-mood">Mood: Golden Lobby</button>
+    </div>
+    <div class="check-row">
+      <label><input type="checkbox" id="chk-grid" /> Floor Grid</label>
+      <label><input type="checkbox" id="chk-shadows" checked /> Shadows</label>
+    </div>
+  </div>
+
+  <!-- Diagnostics Status -->
+  <div id="status-box">
+    <strong>Status:</strong> Ready on pedestal<br />
+    Drop a <strong>.glb</strong> or <strong>.gltf</strong> file anywhere to preview it with realistic lobby lighting.
+  </div>
+</div>
+
+<!-- Three.js Import Map -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// ---------- Scene & Renderer Setup ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x281e17);
+scene.fog = new THREE.FogExp2(0x281e17, 0.032);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 100);
+camera.position.set(0, 1.55, 4.2);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.92, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 0.55;
+controls.maxDistance = 16;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.update();
+
+const clock = new THREE.Clock();
+const gltfLoader = new GLTFLoader();
+
+// ---------- Procedural Lobby Textures ----------
+function makeMarbleTexture(base = '#f2e8d5', vein = '#c3ae90', repX = 4, repY = 4) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 42; i++) {
+    ctx.strokeStyle = vein;
+    ctx.globalAlpha = 0.16 + Math.random() * 0.18;
+    ctx.lineWidth = 1.2 + Math.random() * 2.8;
+    ctx.beginPath();
+    const x = Math.random() * 512, y = Math.random() * 512;
+    ctx.moveTo(x, y);
+    ctx.bezierCurveTo(x + 85, y - 45, x + 160, y + 60, x + 250, y + (Math.random() - 0.5) * 90);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#d1be9f';
+  ctx.lineWidth = 3;
+  for (let i = 0; i <= 512; i += 128) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repX, repY);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeRunnerTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#731624';
+  ctx.fillRect(0, 0, 512, 256);
+  // Subtle woven carpet texture
+  for (let i = 0; i < 2500; i++) {
+    ctx.fillStyle = `rgba(255,220,180,${Math.random() * 0.035})`;
+    ctx.fillRect(Math.random() * 512, Math.random() * 256, 2, 2);
+  }
+  ctx.strokeStyle = '#e6b850';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(12, 12, 488, 232);
+  ctx.lineWidth = 3;
+  ctx.strokeRect(30, 30, 452, 196);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// ---------- Shared Materials ----------
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xe3b857, metalness: 0.9, roughness: 0.22 });
+const sandstoneMat = new THREE.MeshStandardMaterial({ color: 0xdfccb0, roughness: 0.56 });
+const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x422b1e, roughness: 0.62 });
+
+// ---------- Grand Marble Hotel Lobby Vignette ----------
+const floor = new THREE.Mesh(
+  new THREE.CylinderGeometry(8.8, 9.2, 0.28, 64),
+  new THREE.MeshStandardMaterial({
+    map: makeMarbleTexture('#f2e8d5', '#c1ac8e', 5, 5),
+    roughness: 0.22,
+    metalness: 0.08
+  })
+);
+floor.position.y = -0.14;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// Plush burgundy carpet runner with gold border
+const runner = new THREE.Mesh(
+  new THREE.PlaneGeometry(7.2, 2.2),
+  new THREE.MeshStandardMaterial({ map: makeRunnerTexture(), roughness: 0.88 })
+);
+runner.rotation.x = -Math.PI / 2;
+runner.position.set(0, 0.004, 0);
+runner.receiveShadow = true;
+scene.add(runner);
+
+// Curved lobby backdrop wall with wainscot
+const backWall = new THREE.Mesh(
+  new THREE.CylinderGeometry(6.6, 6.6, 5.6, 48, 1, true, Math.PI * 0.55, Math.PI * 0.9),
+  new THREE.MeshStandardMaterial({ color: 0x52362a, roughness: 0.78, side: THREE.BackSide })
+);
+backWall.position.y = 2.8;
+scene.add(backWall);
+
+// Sandstone columns with brass rings and glowing sconces
+const colCoords = [
+  [-4.1, -2.5], [-1.7, -3.55], [1.7, -3.55], [4.1, -2.5]
+];
+colCoords.forEach(([cx, cz]) => {
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 5.5, 24), sandstoneMat);
+  col.position.set(cx, 2.75, cz);
+  col.castShadow = true;
+  col.receiveShadow = true;
+  scene.add(col);
+
+  const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 0.16, 24), goldMat);
+  baseRing.position.set(cx, 0.08, cz);
+  scene.add(baseRing);
+
+  const capRing = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.26, 0.18, 24), goldMat);
+  capRing.position.set(cx, 5.15, cz);
+  scene.add(capRing);
+
+  // Soft glowing wall sconce fixture
+  const sconceGlow = new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 14, 12),
+    new THREE.MeshBasicMaterial({ color: 0xffe4a8 })
+  );
+  sconceGlow.position.set(cx, 2.75, cz + 0.3);
+  scene.add(sconceGlow);
+});
+
+// Recessed overhead chandelier ring glow
+const chandelier = new THREE.Mesh(
+  new THREE.TorusGeometry(1.4, 0.055, 12, 48),
+  goldMat
+);
+chandelier.rotation.x = Math.PI / 2;
+chandelier.position.set(0, 4.45, 0);
+scene.add(chandelier);
+
+for (let i = 0; i < 8; i++) {
+  const a = (i / 8) * Math.PI * 2;
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.065, 12, 10),
+    new THREE.MeshBasicMaterial({ color: 0xfff0c8 })
+  );
+  bulb.position.set(Math.cos(a) * 1.4, 4.38, Math.sin(a) * 1.4);
+  scene.add(bulb);
+}
+
+// ---------- Subtle Placeholder Pedestal Indicator ----------
+const placeholderGroup = new THREE.Group();
+const outerRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.58, 0.65, 48),
+  new THREE.MeshBasicMaterial({ color: 0xe8bc5b, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+);
+outerRing.rotation.x = -Math.PI / 2;
+outerRing.position.y = 0.012;
+placeholderGroup.add(outerRing);
+
+const innerDisc = new THREE.Mesh(
+  new THREE.CircleGeometry(0.56, 48),
+  new THREE.MeshBasicMaterial({ color: 0xe8bc5b, transparent: true, opacity: 0.09 })
+);
+innerDisc.rotation.x = -Math.PI / 2;
+innerDisc.position.y = 0.01;
+placeholderGroup.add(innerDisc);
+
+// Subtle vertical holographic silhouette marker
+const markerRing = new THREE.Mesh(
+  new THREE.TorusGeometry(0.28, 0.008, 8, 32),
+  new THREE.MeshBasicMaterial({ color: 0xf4d282, transparent: true, opacity: 0.45 })
+);
+markerRing.rotation.x = Math.PI / 2;
+markerRing.position.y = 0.88;
+placeholderGroup.add(markerRing);
+
+scene.add(placeholderGroup);
+
+// Toggleable Floor Grid
+const floorGrid = new THREE.GridHelper(14, 28, 0xd4af63, 0x5c4f3d);
+floorGrid.position.y = 0.008;
+floorGrid.visible = false;
+scene.add(floorGrid);
+
+// ---------- Three-Point Studio + Lobby Lighting ----------
+const hemiLight = new THREE.HemisphereLight(0xd9e6ff, 0x4b3322, 0.72);
+scene.add(hemiLight);
+
+const keyLight = new THREE.DirectionalLight(0xffe9c7, 1.85);
+keyLight.position.set(4.2, 7.8, 5.5);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.left = -4.5;
+keyLight.shadow.camera.right = 4.5;
+keyLight.shadow.camera.top = 4.5;
+keyLight.shadow.camera.bottom = -4.5;
+keyLight.shadow.bias = -0.0005;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0x88bfff, 0.95);
+rimLight.position.set(-4.8, 4.2, -4.5);
+scene.add(rimLight);
+
+const lobbyPoint = new THREE.PointLight(0xffd28a, 1.8, 12, 1.5);
+lobbyPoint.position.set(0, 4.1, 0);
+scene.add(lobbyPoint);
+
+// ---------- Loaded Model State ----------
+let modelRoot = null;       // Wrapper group for scale/rotation transforms
+let baseScale = 1;          // Normalized scale to 1.75m height
+let mixer = null;
+let actions = [];
+let currentAction = null;
+let isPlaying = true;
+let animSpeed = 1.0;
+let currentModelHeight = 1.75;
+
+const toastEl = document.getElementById('toast');
+let toastTimer = null;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+}
+
+const statusBox = document.getElementById('status-box');
+const animSelect = document.getElementById('anim-select');
+const btnPlay = document.getElementById('btn-play');
+const sliderScale = document.getElementById('slider-scale');
+const sliderRot = document.getElementById('slider-rot');
+const sliderSpeed = document.getElementById('slider-speed');
+const valScale = document.getElementById('val-scale');
+const valRot = document.getElementById('val-rot');
+const valSpeed = document.getElementById('val-speed');
+
+function clearCurrentModel() {
+  if (modelRoot) {
+    scene.remove(modelRoot);
+    modelRoot.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+        else obj.material.dispose();
+      }
+    });
+    modelRoot = null;
+  }
+  if (mixer) {
+    mixer.stopAllAction();
+    mixer = null;
+  }
+  actions = [];
+  currentAction = null;
+  baseScale = 1;
+  currentModelHeight = 1.75;
+  placeholderGroup.visible = true;
+
+  animSelect.innerHTML = '<option value="">No animations loaded</option>';
+  animSelect.disabled = true;
+  btnPlay.disabled = true;
+  btnPlay.textContent = 'Pause';
+  sliderScale.value = '1.0';
+  valScale.textContent = '1.00x';
+  sliderRot.value = '0';
+  valRot.textContent = '0°';
+
+  statusBox.innerHTML = '<strong>Status:</strong> Ready on pedestal<br />Drop a <strong>.glb</strong> or <strong>.gltf</strong> file anywhere to preview it with realistic lobby lighting.';
+}
+
+function loadGLBFile(file) {
+  const name = file.name || 'character.glb';
+  if (!/\.(glb|gltf)$/i.test(name)) {
+    showToast('Please select a valid .glb or .gltf file.');
+    return;
+  }
+
+  showToast(`Loading ${name}...`);
+  const url = URL.createObjectURL(file);
+
+  gltfLoader.load(
+    url,
+    (gltf) => {
+      URL.revokeObjectURL(url);
+      clearCurrentModel();
+
+      const sceneObj = gltf.scene;
+      let meshCount = 0;
+      let triCount = 0;
+
+      sceneObj.traverse((child) => {
+        if (child.isMesh) {
+          meshCount++;
+          child.castShadow = true;
+          child.receiveShadow = true;
+          if (child.geometry) {
+            if (child.geometry.index) {
+              triCount += Math.round(child.geometry.index.count / 3);
+            } else if (child.geometry.attributes.position) {
+              triCount += Math.round(child.geometry.attributes.position.count / 3);
+            }
+          }
+        }
+      });
+
+      // Compute Box3 & normalize height to ~1.75m
+      const box = new THREE.Box3().setFromObject(sceneObj);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+
+      const targetHeight = 1.75;
+      baseScale = size.y > 0.0001 ? targetHeight / size.y : 1;
+      sceneObj.scale.setScalar(baseScale);
+
+      // Recompute bounds after scaling to center horizontally & ground feet at y = 0
+      const scaledBox = new THREE.Box3().setFromObject(sceneObj);
+      const scaledCenter = new THREE.Vector3();
+      scaledBox.getCenter(scaledCenter);
+      sceneObj.position.x -= scaledCenter.x;
+      sceneObj.position.z -= scaledCenter.z;
+      sceneObj.position.y -= scaledBox.min.y;
+
+      modelRoot = new THREE.Group();
+      modelRoot.add(sceneObj);
+      scene.add(modelRoot);
+
+      currentModelHeight = targetHeight;
+      placeholderGroup.visible = false;
+
+      // Setup AnimationMixer if embedded clips exist
+      const clips = gltf.animations || [];
+      if (clips.length > 0) {
+        mixer = new THREE.AnimationMixer(sceneObj);
+        animSelect.innerHTML = '';
+        clips.forEach((clip, idx) => {
+          const action = mixer.clipAction(clip);
+          actions.push(action);
+          const opt = document.createElement('option');
+          opt.value = String(idx);
+          opt.textContent = clip.name || `Animation ${idx + 1}`;
+          animSelect.appendChild(opt);
+        });
+        currentAction = actions[0];
+        currentAction.play();
+        isPlaying = true;
+        mixer.timeScale = animSpeed;
+        animSelect.disabled = false;
+        btnPlay.disabled = false;
+        btnPlay.textContent = 'Pause';
+      }
+
+      statusBox.innerHTML =
+        `<strong>Loaded:</strong> ${name}<br />` +
+        `<strong>Meshes:</strong> ${meshCount} &bull; <strong>Tris:</strong> ${triCount.toLocaleString()}<br />` +
+        `<strong>Animations:</strong> ${clips.length} &bull; <strong>Height:</strong> 1.75m (grounded)`;
+
+      showToast(`Loaded ${name} successfully!`);
+      goToPreset([0, 1.55, 4.2], [0, 0.92, 0], document.getElementById('cam-front'));
+    },
+    undefined,
+    (err) => {
+      URL.revokeObjectURL(url);
+      console.error('GLTF Load Error:', err);
+      showToast('Failed to load model. Check console for details.');
+      statusBox.innerHTML = '<strong>Error:</strong> Could not parse this GLB/GLTF file.';
+    }
+  );
+}
+
+// ---------- Drag-and-Drop Handlers ----------
+const dropOverlay = document.getElementById('drop-overlay');
+let dragCounter = 0;
+
+window.addEventListener('dragenter', (e) => {
+  e.preventDefault();
+  dragCounter++;
+  dropOverlay.classList.add('visible');
+});
+window.addEventListener('dragover', (e) => {
+  e.preventDefault();
+});
+window.addEventListener('dragleave', (e) => {
+  e.preventDefault();
+  dragCounter--;
+  if (dragCounter <= 0) {
+    dragCounter = 0;
+    dropOverlay.classList.remove('visible');
+  }
+});
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dragCounter = 0;
+  dropOverlay.classList.remove('visible');
+  if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+    loadGLBFile(e.dataTransfer.files[0]);
+  }
+});
+
+// File Picker Button
+const fileInput = document.getElementById('file-input');
+document.getElementById('btn-load').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files && e.target.files.length > 0) {
+    loadGLBFile(e.target.files[0]);
+    e.target.value = '';
+  }
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  clearCurrentModel();
+  showToast('Scene reset.');
+});
+
+// ---------- Animation Controls ----------
+animSelect.addEventListener('change', (e) => {
+  const idx = parseInt(e.target.value, 10);
+  if (!isNaN(idx) && actions[idx]) {
+    if (currentAction && currentAction !== actions[idx]) {
+      currentAction.fadeOut(0.25);
+    }
+    currentAction = actions[idx];
+    currentAction.reset().fadeIn(0.25).play();
+    isPlaying = true;
+    btnPlay.textContent = 'Pause';
+    if (mixer) mixer.timeScale = animSpeed;
+  }
+});
+
+btnPlay.addEventListener('click', () => {
+  if (!mixer || !currentAction) return;
+  isPlaying = !isPlaying;
+  mixer.timeScale = isPlaying ? animSpeed : 0;
+  btnPlay.textContent = isPlaying ? 'Pause' : 'Play';
+});
+
+sliderSpeed.addEventListener('input', (e) => {
+  animSpeed = parseFloat(e.target.value);
+  valSpeed.textContent = `${animSpeed.toFixed(1)}x`;
+  if (mixer && isPlaying) mixer.timeScale = animSpeed;
+});
+
+// ---------- Transform Sliders ----------
+sliderScale.addEventListener('input', (e) => {
+  const mult = parseFloat(e.target.value);
+  valScale.textContent = `${mult.toFixed(2)}x`;
+  if (modelRoot) modelRoot.scale.setScalar(mult);
+});
+
+sliderRot.addEventListener('input', (e) => {
+  const deg = parseFloat(e.target.value);
+  valRot.textContent = `${deg}°`;
+  if (modelRoot) modelRoot.rotation.y = THREE.MathUtils.degToRad(deg);
+});
+
+// ---------- Lighting Mood & Checkboxes ----------
+let isEvening = false;
+document.getElementById('btn-mood').addEventListener('click', (e) => {
+  isEvening = !isEvening;
+  if (isEvening) {
+    scene.background.setHex(0x0f1629);
+    scene.fog.color.setHex(0x0f1629);
+    hemiLight.intensity = 0.42;
+    keyLight.intensity = 1.28;
+    rimLight.intensity = 1.35;
+    lobbyPoint.intensity = 1.2;
+    e.target.textContent = 'Mood: Evening Glow';
+  } else {
+    scene.background.setHex(0x281e17);
+    scene.fog.color.setHex(0x281e17);
+    hemiLight.intensity = 0.72;
+    keyLight.intensity = 1.85;
+    rimLight.intensity = 0.95;
+    lobbyPoint.intensity = 1.8;
+    e.target.textContent = 'Mood: Golden Lobby';
+  }
+});
+
+document.getElementById('chk-grid').addEventListener('change', (e) => {
+  floorGrid.visible = e.target.checked;
+});
+
+document.getElementById('chk-shadows').addEventListener('change', (e) => {
+  renderer.shadowMap.enabled = e.target.checked;
+  keyLight.castShadow = e.target.checked;
+  scene.traverse((obj) => {
+    if (obj.material) obj.material.needsUpdate = true;
+  });
+});
+
+// ---------- Camera Presets ----------
+let camGoal = null;
+let targetGoal = null;
+
+function goToPreset(pos, tgt, activeBtn) {
+  camGoal = new THREE.Vector3(...pos);
+  targetGoal = new THREE.Vector3(...tgt);
+  document.querySelectorAll('#cam-front, #cam-face, #cam-full, #cam-back').forEach(b => b.classList.remove('active'));
+  if (activeBtn) activeBtn.classList.add('active');
+}
+
+document.getElementById('cam-front').addEventListener('click', (e) => goToPreset([0, 1.55, 4.2], [0, 0.92, 0], e.target));
+document.getElementById('cam-face').addEventListener('click', (e) => goToPreset([0, 1.58, 1.15], [0, 1.52, 0], e.target));
+document.getElementById('cam-full').addEventListener('click', (e) => goToPreset([2.2, 1.35, 4.6], [0, 0.9, 0], e.target));
+document.getElementById('cam-back').addEventListener('click', (e) => goToPreset([0, 1.55, -3.4], [0, 0.92, 0], e.target));
+
+controls.addEventListener('start', () => {
+  camGoal = null;
+  targetGoal = null;
+});
+
+// ---------- Resize Handler ----------
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ---------- Render Loop ----------
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  const t = clock.getElapsedTime();
+
+  if (camGoal && targetGoal) {
+    camera.position.lerp(camGoal, 0.08);
+    controls.target.lerp(targetGoal, 0.08);
+    if (camera.position.distanceTo(camGoal) < 0.02) {
+      camGoal = null;
+      targetGoal = null;
+    }
+  }
+
+  if (placeholderGroup.visible) {
+    markerRing.position.y = 0.88 + Math.sin(t * 2.2) * 0.06;
+    outerRing.rotation.z = t * 0.25;
+  }
+
+  if (mixer) {
+    mixer.update(dt);
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+window.onload = function () {
+  animate();
+};
+</script>
+</body>
+</html>

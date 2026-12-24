@@ -1,0 +1,1445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emerald Valley — 3D Hill & River Landscape</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* Reset & Base */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b0e11;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #f3efe6;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* Glassmorphic Dark & Gold Tokens */
+    .glass {
+      background: rgba(12, 16, 20, 0.58);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(212, 175, 95, 0.28);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 240, 200, 0.08);
+    }
+
+    /* Top-Left Info Badge */
+    #info-badge {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      z-index: 10;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 400;
+      letter-spacing: 0.03em;
+      color: rgba(243, 239, 230, 0.86);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    #info-badge .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #d4af5f;
+      box-shadow: 0 0 8px #d4af5f;
+    }
+
+    /* Top-Right Title Badge */
+    #title-badge {
+      position: fixed;
+      top: 18px;
+      right: 20px;
+      z-index: 10;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: #e8c97e;
+      text-shadow: 0 0 18px rgba(212, 175, 95, 0.4);
+      pointer-events: none;
+    }
+
+    /* Right-Side Controls Panel */
+    #controls-panel {
+      position: fixed;
+      top: 74px;
+      right: 20px;
+      z-index: 10;
+      width: 224px;
+      padding: 16px;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: rgba(232, 201, 126, 0.85);
+      margin-bottom: 6px;
+    }
+
+    .mood-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(212, 175, 95, 0.22);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(243, 239, 230, 0.82);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 7px 6px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+
+    .btn:hover {
+      background: rgba(212, 175, 95, 0.16);
+      border-color: rgba(212, 175, 95, 0.5);
+      color: #fff;
+    }
+
+    .btn.active {
+      background: linear-gradient(135deg, rgba(212, 175, 95, 0.34), rgba(168, 128, 52, 0.28));
+      border-color: rgba(232, 201, 126, 0.85);
+      color: #fff6de;
+      box-shadow: 0 0 14px rgba(212, 175, 95, 0.25);
+    }
+
+    .toggle-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(212, 175, 95, 0.28), transparent);
+    }
+
+    /* Slider Styling */
+    .slider-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .slider-val {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #e8c97e;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #e8c97e;
+      border: 2px solid #0b0e11;
+      box-shadow: 0 0 10px rgba(212, 175, 95, 0.65);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Bottom-Left Camera Presets Pill Bar */
+    #preset-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      z-index: 10;
+      padding: 6px;
+      border-radius: 999px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      max-width: calc(100vw - 40px);
+    }
+
+    .preset-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(243, 239, 230, 0.8);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.22s ease;
+      white-space: nowrap;
+    }
+
+    .preset-btn:hover {
+      color: #fff;
+      background: rgba(212, 175, 95, 0.14);
+    }
+
+    .preset-btn.active {
+      background: linear-gradient(135deg, rgba(212, 175, 95, 0.35), rgba(168, 128, 52, 0.25));
+      border-color: rgba(232, 201, 126, 0.78);
+      color: #fff7e2;
+      box-shadow: 0 0 12px rgba(212, 175, 95, 0.22);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 720px) {
+      #info-badge {
+        display: none;
+      }
+      #title-badge {
+        top: 12px;
+        left: 12px;
+        right: auto;
+        font-size: 12px;
+        padding: 8px 14px;
+      }
+      #controls-panel {
+        top: 12px;
+        right: 12px;
+        width: 185px;
+        padding: 12px;
+        gap: 10px;
+      }
+      #preset-bar {
+        bottom: 12px;
+        left: 12px;
+        right: 12px;
+        border-radius: 16px;
+        justify-content: center;
+      }
+      .preset-btn {
+        font-size: 10.5px;
+        padding: 6px 10px;
+      }
+    }
+  </style>
+
+  <!-- Three.js v0.160.0 via unpkg importmap -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Top-Left Info Badge -->
+  <div id="info-badge" class="glass">
+    <span class="dot"></span>
+    <span>Drag to look around &bull; Scroll to zoom &bull; 3D Hill &amp; River Valley</span>
+  </div>
+
+  <!-- Top-Right Title Badge -->
+  <div id="title-badge" class="glass">&#10022; EMERALD VALLEY &#10022;</div>
+
+  <!-- Right-Side Controls Panel -->
+  <aside id="controls-panel" class="glass">
+    <div>
+      <div class="panel-label">Time of Day</div>
+      <div class="mood-group">
+        <button class="btn mood-btn active" data-mood="day">Day</button>
+        <button class="btn mood-btn" data-mood="sunset">Sunset</button>
+        <button class="btn mood-btn" data-mood="evening">Evening</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="panel-label">River Flow</div>
+      <button id="flow-toggle" class="btn toggle-btn active">
+        <span id="flow-icon">&#10074;&#10074;</span>
+        <span id="flow-text">Pause Water</span>
+      </button>
+    </div>
+
+    <div>
+      <div class="slider-row">
+        <span class="panel-label" style="margin-bottom:0;">Flow Speed</span>
+        <span id="speed-value" class="slider-val">1.0x</span>
+      </div>
+      <input id="speed-slider" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
+    </div>
+  </aside>
+
+  <!-- Bottom-Left Camera Preset Bar -->
+  <nav id="preset-bar" class="glass" aria-label="Camera Presets">
+    <button class="preset-btn active" data-preset="overview">Valley Overview</button>
+    <button class="preset-btn" data-preset="bend">River Bend</button>
+    <button class="preset-btn" data-preset="waterfall">Waterfall &amp; Hills</button>
+    <button class="preset-btn" data-preset="bridge">Wooden Bridge</button>
+    <button class="preset-btn" data-preset="pinegrove">Pine Grove</button>
+    <button class="preset-btn" data-preset="campsite">Campsite</button>
+  </nav>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. SCENE, RENDERER & CAMERA SETUP
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0xc8dfea, 0.0065);
+
+    const camera = new THREE.PerspectiveCamera(
+      48,
+      window.innerWidth / window.innerHeight,
+      0.2,
+      600
+    );
+    camera.position.set(42, 28, 56);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.maxPolarAngle = Math.PI * 0.485;
+    controls.minDistance = 8;
+    controls.maxDistance = 135;
+    controls.target.set(0, 2.5, -2);
+    controls.update();
+
+    // Global animation state
+    let isFlowing = true;
+    let flowSpeed = 1.0;
+    let currentMood = 'day';
+    let waterTime = 0;
+
+    // Camera transition state
+    let camLerpActive = false;
+    const camTargetPos = new THREE.Vector3();
+    const camTargetLook = new THREE.Vector3();
+
+    // Cancel smooth preset lerp when user drags or zooms
+    controls.addEventListener('start', () => {
+      camLerpActive = false;
+    });
+
+    // =========================================================================
+    // 2. PROCEDURAL CANVAS TEXTURE GENERATORS
+    // =========================================================================
+
+    /** Creates a sky dome gradient texture for a given mood */
+    function createSkyTexture(topHex, midHex, horizonHex) {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 512);
+      g.addColorStop(0.0, topHex);
+      g.addColorStop(0.45, midHex);
+      g.addColorStop(0.68, horizonHex);
+      g.addColorStop(1.0, horizonHex);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 512);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    /** Creates a lush grass/moss detail texture */
+    function createGrassTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#d9e3d2';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 4200; i++) {
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+        const v = 185 + Math.floor(Math.random() * 55);
+        ctx.fillStyle = `rgb(${v - 18}, ${v + 8}, ${v - 22})`;
+        ctx.fillRect(x, y, 2, 2 + Math.random() * 3);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(16, 16);
+      return tex;
+    }
+
+    /** Creates a rocky stone texture for boulders & cliffs */
+    function createRockTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#7d8285';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 2400; i++) {
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+        const s = 2 + Math.random() * 10;
+        const shade = 90 + Math.floor(Math.random() * 65);
+        ctx.fillStyle = `rgba(${shade}, ${shade + 2}, ${shade + 4}, 0.35)`;
+        ctx.fillRect(x, y, s, s * 0.7);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 2);
+      return tex;
+    }
+
+    /** Creates a wood plank texture for the bridge & bench */
+    function createWoodTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#7c5334';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 32) {
+        const tone = (Math.random() - 0.5) * 18;
+        ctx.fillStyle = `rgb(${124 + tone}, ${83 + tone * 0.7}, ${52 + tone * 0.5})`;
+        ctx.fillRect(0, y, 256, 30);
+        ctx.fillStyle = 'rgba(30,18,10,0.55)';
+        ctx.fillRect(0, y + 30, 256, 2);
+      }
+      for (let i = 0; i < 380; i++) {
+        ctx.fillStyle = 'rgba(50,30,15,0.16)';
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 22 + Math.random() * 45, 1.5);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    /** Creates a tree bark texture */
+    function createBarkTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#503b2a';
+      ctx.fillRect(0, 0, 128, 256);
+      for (let i = 0; i < 400; i++) {
+        const shade = 55 + Math.floor(Math.random() * 35);
+        ctx.fillStyle = `rgba(${shade}, ${shade * 0.75}, ${shade * 0.55}, 0.55)`;
+        ctx.fillRect(Math.random() * 128, Math.random() * 256, 2 + Math.random() * 3, 18 + Math.random() * 35);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    /** Creates a multi-directional scrolling water normal map texture */
+    function createWaterNormalTexture() {
+      const size = 256;
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(size, size);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const u = (x / size) * Math.PI * 2;
+          const v = (y / size) * Math.PI * 2;
+          const dx =
+            Math.cos(u * 4 + v * 2) * 0.35 +
+            Math.cos(u * 7 - v * 3) * 0.2 +
+            Math.sin(u * 11 + v * 5) * 0.1;
+          const dy =
+            Math.sin(v * 5 + u * 2) * 0.35 +
+            Math.cos(v * 8 - u * 4) * 0.2 +
+            Math.sin(v * 10 - u * 6) * 0.1;
+          const idx = (y * size + x) * 4;
+          img.data[idx] = Math.floor((dx * 0.5 + 0.5) * 255);
+          img.data[idx + 1] = Math.floor((dy * 0.5 + 0.5) * 255);
+          img.data[idx + 2] = 240;
+          img.data[idx + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(6, 14);
+      return tex;
+    }
+
+    /** Creates a soft radial glow sprite texture */
+    function createGlowTexture(innerColor = 'rgba(255,235,170,1)', midColor = 'rgba(255,175,70,0.45)') {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
+      g.addColorStop(0.0, innerColor);
+      g.addColorStop(0.35, midColor);
+      g.addColorStop(1.0, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const skyTextures = {
+      day: createSkyTexture('#2f78c4', '#7ab8e8', '#dcecf4'),
+      sunset: createSkyTexture('#2d2552', '#c75d4f', '#f4a965'),
+      evening: createSkyTexture('#070b18', '#111d38', '#1d2d4a')
+    };
+
+    const grassTex = createGrassTexture();
+    const rockTex = createRockTexture();
+    const woodTex = createWoodTexture();
+    const barkTex = createBarkTexture();
+    const waterNormalTex = createWaterNormalTexture();
+    const warmGlowTex = createGlowTexture('rgba(255,244,200,1)', 'rgba(255,170,60,0.42)');
+    const fireflyGlowTex = createGlowTexture('rgba(235,255,160,1)', 'rgba(180,240,80,0.4)');
+    const mistGlowTex = createGlowTexture('rgba(235,248,255,0.65)', 'rgba(200,232,248,0.2)');
+
+    // =========================================================================
+    // 3. SKY DOME, LIGHTING & STARFIELD
+    // =========================================================================
+    const skyMat = new THREE.MeshBasicMaterial({
+      map: skyTextures.day,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false
+    });
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(260, 32, 20), skyMat);
+    scene.add(skyDome);
+
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(0xcbe6ff, 0x455a36, 0.9);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff4d8, 2.2);
+    sunLight.position.set(55, 72, 35);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 220;
+    const d = 68;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    const rimLight = new THREE.DirectionalLight(0x9bc4e8, 0.45);
+    rimLight.position.set(-50, 28, -45);
+    scene.add(rimLight);
+
+    // Starfield (visible in evening / faint in sunset)
+    const starCount = 650;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI * 0.44;
+      const r = 210;
+      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      starPos[i * 3 + 1] = r * Math.cos(phi) + 12;
+      starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0xf4f0ff,
+      size: 1.4,
+      transparent: true,
+      opacity: 0,
+      fog: false
+    });
+    const stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
+
+    // =========================================================================
+    // 4. PROCEDURAL TERRAIN & RIVER MATH
+    // =========================================================================
+    function hash2(x, y) {
+      const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+      return s - Math.floor(s);
+    }
+
+    function valueNoise(x, y) {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      const fx = x - ix;
+      const fy = y - iy;
+      const u = fx * fx * (3 - 2 * fx);
+      const v = fy * fy * (3 - 2 * fy);
+      const a = hash2(ix, iy);
+      const b = hash2(ix + 1, iy);
+      const c = hash2(ix, iy + 1);
+      const d = hash2(ix + 1, iy + 1);
+      return a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v;
+    }
+
+    function fbm(x, y) {
+      let val = 0;
+      let amp = 0.5;
+      let freq = 1;
+      for (let i = 0; i < 4; i++) {
+        val += amp * valueNoise(x * freq, y * freq);
+        freq *= 2.02;
+        amp *= 0.5;
+      }
+      return val;
+    }
+
+    /** Winding river centerline X as a function of Z */
+    function riverCenterX(z) {
+      return Math.sin(z * 0.052) * 11.5 + Math.cos(z * 0.023) * 4.0;
+    }
+
+    /** Half-width of river channel as a function of Z */
+    function riverHalfWidth(z) {
+      // Widen slightly near the waterfall splash pool at z ~ -34
+      const poolBoost = Math.exp(-Math.pow((z + 34) / 8, 2)) * 4.5;
+      return 5.4 + Math.sin(z * 0.08) * 0.9 + poolBoost;
+    }
+
+    const WATER_LEVEL = 0.0;
+
+    /** Computes sculpted terrain elevation at (x, z) */
+    function getTerrainHeight(x, z) {
+      const rcx = riverCenterX(z);
+      const rhw = riverHalfWidth(z);
+      const distToRiver = Math.abs(x - rcx);
+
+      // Smooth river channel carve factor (0 in riverbed, 1 on hillsides)
+      const t = THREE.MathUtils.clamp((distToRiver - rhw * 0.72) / 14.0, 0, 1);
+      const valleyFactor = t * t * (3 - 2 * t);
+
+      // Hills & rolling peaks rising on both sides
+      const sideHill = Math.pow(Math.max(0, (distToRiver - rhw) / 28), 1.45) * 14.0;
+      const n1 = fbm(x * 0.032 + 12, z * 0.032 - 5);
+      const n2 = fbm(x * 0.075 - 4, z * 0.075 + 9);
+      let h = -2.1 + valleyFactor * (3.2 + n1 * 9.5 + n2 * 2.5) + sideHill * (0.65 + n1 * 0.75);
+
+      // Steep scenic waterfall cliff behind z = -37
+      if (z < -36) {
+        const cliffT = THREE.MathUtils.clamp((-36 - z) / 12, 0, 1);
+        const cliffSmooth = cliffT * cliffT * (3 - 2 * cliffT);
+        const distFromFalls = Math.abs(x - riverCenterX(-36));
+        const notch = distFromFalls < 6 ? 0.86 : 1.0;
+        h += cliffSmooth * (21.5 + n1 * 8.0) * notch;
+      }
+
+      // Flatten a cozy clearing for the campsite on the right bank near z = 12..24
+      const campX = riverCenterX(18) + 12.5;
+      const campZ = 18;
+      const campDist = Math.hypot(x - campX, z - campZ);
+      if (campDist < 10) {
+        const ct = THREE.MathUtils.clamp(1 - campDist / 10, 0, 1);
+        const cs = ct * ct * (3 - 2 * ct);
+        h = THREE.MathUtils.lerp(h, 2.35, cs * 0.82);
+      }
+
+      return h;
+    }
+
+    // Build Terrain Mesh
+    const TERRAIN_SIZE = 150;
+    const TERRAIN_SEG = 150;
+    const terrainGeo = new THREE.PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, TERRAIN_SEG, TERRAIN_SEG);
+    terrainGeo.rotateX(-Math.PI / 2);
+
+    const posAttr = terrainGeo.attributes.position;
+    const colors = new Float32Array(posAttr.count * 3);
+    const cSand = new THREE.Color(0x7c725c);
+    const cMoss = new THREE.Color(0x4c6e38);
+    const cGrass = new THREE.Color(0x3f6f31);
+    const cLush = new THREE.Color(0x2f5a29);
+    const cRock = new THREE.Color(0x6c7072);
+    const cSnow = new THREE.Color(0xeaf1f5);
+    const tmpColor = new THREE.Color();
+
+    for (let i = 0; i < posAttr.count; i++) {
+      const x = posAttr.getX(i);
+      const z = posAttr.getZ(i);
+      const y = getTerrainHeight(x, z);
+      posAttr.setY(i, y);
+    }
+    terrainGeo.computeVertexNormals();
+    const normAttr = terrainGeo.attributes.normal;
+
+    for (let i = 0; i < posAttr.count; i++) {
+      const y = posAttr.getY(i);
+      const ny = normAttr.getY(i); // slope indicator (1 = flat, 0 = vertical cliff)
+
+      if (y < WATER_LEVEL + 0.35) {
+        tmpColor.copy(cSand);
+      } else if (y < WATER_LEVEL + 2.0) {
+        tmpColor.copy(cSand).lerp(cMoss, THREE.MathUtils.clamp((y - 0.35) / 1.65, 0, 1));
+      } else if (y < 10.5) {
+        tmpColor.copy(cGrass).lerp(cLush, THREE.MathUtils.clamp((y - 2.0) / 8.5, 0, 1));
+      } else if (y < 19.5) {
+        tmpColor.copy(cLush).lerp(cRock, THREE.MathUtils.clamp((y - 10.5) / 9.0, 0, 1));
+      } else {
+        tmpColor.copy(cRock).lerp(cSnow, THREE.MathUtils.clamp((y - 19.5) / 7.5, 0, 1));
+      }
+
+      // Blend rock onto steep cliff faces
+      if (ny < 0.78 && y > 1.2) {
+        const rockBlend = THREE.MathUtils.clamp((0.78 - ny) / 0.28, 0, 1);
+        tmpColor.lerp(cRock, rockBlend);
+      }
+
+      colors[i * 3] = tmpColor.r;
+      colors[i * 3 + 1] = tmpColor.g;
+      colors[i * 3 + 2] = tmpColor.b;
+    }
+    terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const terrainMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      map: grassTex,
+      roughness: 0.92,
+      metalness: 0.02
+    });
+    const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+    terrainMesh.receiveShadow = true;
+    terrainMesh.castShadow = true;
+    scene.add(terrainMesh);
+
+    // =========================================================================
+    // 5. ANIMATED FLOWING RIVER WATER
+    // =========================================================================
+    const waterGeo = new THREE.PlaneGeometry(58, 128, 56, 120);
+    waterGeo.rotateX(-Math.PI / 2);
+    const waterBasePos = new Float32Array(waterGeo.attributes.position.array);
+
+    const waterMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1e6e7d,
+      roughness: 0.14,
+      metalness: 0.08,
+      transmission: 0.35,
+      transparent: true,
+      opacity: 0.88,
+      ior: 1.33,
+      reflectivity: 0.85,
+      normalMap: waterNormalTex,
+      normalScale: new THREE.Vector2(0.55, 0.55)
+    });
+    const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    waterMesh.position.set(0, WATER_LEVEL, 12);
+    waterMesh.receiveShadow = true;
+    scene.add(waterMesh);
+
+    // =========================================================================
+    // 6. WATERFALL & MISTY SPLASH POOL
+    // =========================================================================
+    const fallsX = riverCenterX(-36);
+    const fallsZ = -42.2;
+    const fallsTopY = Math.max(getTerrainHeight(fallsX, -48), 21.5);
+    const fallsHeight = fallsTopY + 1.2;
+    const waterfallGeo = new THREE.PlaneGeometry(7.2, fallsHeight, 14, 28);
+    const waterfallMat = new THREE.MeshPhysicalMaterial({
+      color: 0xbce6f5,
+      roughness: 0.25,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.78,
+      normalMap: waterNormalTex.clone(),
+      normalScale: new THREE.Vector2(0.9, 1.4),
+      side: THREE.DoubleSide
+    });
+    waterfallMat.normalMap.needsUpdate = true;
+    waterfallMat.normalMap.wrapS = waterfallMat.normalMap.wrapT = THREE.RepeatWrapping;
+    waterfallMat.normalMap.repeat.set(2, 5);
+
+    const waterfallMesh = new THREE.Mesh(waterfallGeo, waterfallMat);
+    waterfallMesh.position.set(fallsX, fallsHeight * 0.5 - 0.5, fallsZ);
+    waterfallMesh.rotation.x = -0.34;
+    scene.add(waterfallMesh);
+
+    // Upper crest stream feeding over the top lip of the hill
+    const crestStreamGeo = new THREE.PlaneGeometry(7.6, 8.5, 10, 10);
+    crestStreamGeo.rotateX(-Math.PI / 2);
+    const crestStreamMesh = new THREE.Mesh(crestStreamGeo, waterMat);
+    crestStreamMesh.position.set(fallsX, fallsTopY - 0.2, fallsZ - 6.8);
+    scene.add(crestStreamMesh);
+
+    // Mist sprites rising from the splash pool
+    const mistSprites = [];
+    for (let i = 0; i < 16; i++) {
+      const sp = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: mistGlowTex,
+          transparent: true,
+          opacity: 0.45,
+          depthWrite: false
+        })
+      );
+      const baseX = fallsX + (Math.random() - 0.5) * 9.5;
+      const baseZ = fallsZ + 5.8 + (Math.random() - 0.5) * 5.0;
+      const scale = 3.5 + Math.random() * 4.5;
+      sp.scale.set(scale, scale, 1);
+      sp.position.set(baseX, 0.8 + Math.random() * 2.5, baseZ);
+      sp.userData = { baseX, baseZ, phase: Math.random() * Math.PI * 2, speed: 0.6 + Math.random() * 0.5 };
+      scene.add(sp);
+      mistSprites.push(sp);
+    }
+
+    // Falling water droplets cascading downward from the top of the hill to the plunge pool
+    const dropletCount = 85;
+    const dropletGeo = new THREE.BufferGeometry();
+    const dropletPositions = new Float32Array(dropletCount * 3);
+    const dropletSpeeds = new Float32Array(dropletCount);
+    for (let i = 0; i < dropletCount; i++) {
+      const frac = Math.random();
+      dropletPositions[i * 3] = fallsX + (Math.random() - 0.5) * 7.2;
+      dropletPositions[i * 3 + 1] = frac * fallsTopY;
+      dropletPositions[i * 3 + 2] = (fallsZ - 3.6) + (1 - frac) * 7.8 + Math.random() * 1.4;
+      dropletSpeeds[i] = 8.0 + Math.random() * 7.0;
+    }
+    dropletGeo.setAttribute('position', new THREE.BufferAttribute(dropletPositions, 3));
+    const dropletMat = new THREE.PointsMaterial({
+      color: 0xe6f6ff,
+      size: 0.42,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false
+    });
+    const waterfallDroplets = new THREE.Points(dropletGeo, dropletMat);
+    scene.add(waterfallDroplets);
+
+    // =========================================================================
+    // 7. RIVER BOULDERS & BANKSIDE REEDS
+    // =========================================================================
+    const rockMat = new THREE.MeshStandardMaterial({
+      map: rockTex,
+      roughness: 0.86,
+      metalness: 0.05
+    });
+    const boulderGeo = new THREE.DodecahedronGeometry(1, 1);
+
+    for (let i = 0; i < 65; i++) {
+      const z = -42 + Math.random() * 98;
+      const rcx = riverCenterX(z);
+      const rhw = riverHalfWidth(z);
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const x = rcx + side * (rhw * (0.78 + Math.random() * 0.52));
+      const y = getTerrainHeight(x, z);
+      const b = new THREE.Mesh(boulderGeo, rockMat);
+      const sx = 0.5 + Math.random() * 1.4;
+      const sy = 0.35 + Math.random() * 0.9;
+      const sz = 0.5 + Math.random() * 1.3;
+      b.scale.set(sx, sy, sz);
+      b.position.set(x, y + sy * 0.25, z);
+      b.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+      b.castShadow = true;
+      b.receiveShadow = true;
+      scene.add(b);
+    }
+
+    // Bankside reed tufts
+    const reedMat = new THREE.MeshStandardMaterial({ color: 0x4b7734, roughness: 0.85 });
+    const reedGeo = new THREE.CylinderGeometry(0.02, 0.045, 1.3, 4);
+    for (let i = 0; i < 85; i++) {
+      const z = -34 + Math.random() * 88;
+      const rcx = riverCenterX(z);
+      const rhw = riverHalfWidth(z);
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const x = rcx + side * (rhw * (0.85 + Math.random() * 0.35));
+      const y = getTerrainHeight(x, z);
+      if (y > WATER_LEVEL - 0.15 && y < WATER_LEVEL + 1.4) {
+        for (let k = 0; k < 3; k++) {
+          const reed = new THREE.Mesh(reedGeo, reedMat);
+          reed.position.set(x + (Math.random() - 0.5) * 0.6, y + 0.5, z + (Math.random() - 0.5) * 0.6);
+          reed.rotation.set((Math.random() - 0.5) * 0.25, Math.random() * Math.PI, (Math.random() - 0.5) * 0.25);
+          scene.add(reed);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8. ARCHED WOODEN FOOTBRIDGE & LANTERN POSTS
+    // =========================================================================
+    const bridgeZ = 4.0;
+    const bridgeCenterX = riverCenterX(bridgeZ);
+    const bridgeSpan = riverHalfWidth(bridgeZ) * 2 + 5.2;
+    const bridgeGroup = new THREE.Group();
+    bridgeGroup.position.set(bridgeCenterX, WATER_LEVEL + 1.4, bridgeZ);
+    scene.add(bridgeGroup);
+
+    const woodMat = new THREE.MeshStandardMaterial({
+      map: woodTex,
+      roughness: 0.82,
+      metalness: 0.04
+    });
+
+    // Stone abutments at both ends
+    const abutGeo = new THREE.BoxGeometry(2.6, 3.2, 4.2);
+    [-1, 1].forEach((side) => {
+      const abut = new THREE.Mesh(abutGeo, rockMat);
+      abut.position.set(side * (bridgeSpan / 2 + 0.5), -1.1, 0);
+      abut.castShadow = true;
+      abut.receiveShadow = true;
+      bridgeGroup.add(abut);
+    });
+
+    // Curved wooden deck planks & railings
+    const plankCount = 24;
+    const plankGeo = new THREE.BoxGeometry(bridgeSpan / plankCount - 0.05, 0.22, 3.2);
+    const postGeo = new THREE.BoxGeometry(0.18, 1.35, 0.18);
+    for (let i = 0; i <= plankCount; i++) {
+      const t = i / plankCount - 0.5;
+      const x = t * bridgeSpan;
+      const archY = (1 - 4 * t * t) * 2.15;
+      const slope = -8 * t * 2.15 / bridgeSpan;
+
+      const plank = new THREE.Mesh(plankGeo, woodMat);
+      plank.position.set(x, archY, 0);
+      plank.rotation.z = Math.atan(slope);
+      plank.castShadow = true;
+      plank.receiveShadow = true;
+      bridgeGroup.add(plank);
+
+      if (i % 4 === 0) {
+        [-1.45, 1.45].forEach((pz) => {
+          const post = new THREE.Mesh(postGeo, woodMat);
+          post.position.set(x, archY + 0.72, pz);
+          post.castShadow = true;
+          bridgeGroup.add(post);
+        });
+      }
+    }
+
+    // Lantern glow materials & point lights list
+    const lanternGlowSprites = [];
+    const warmPointLights = [];
+
+    function addLanternPost(parent, x, y, z, intensity = 1.6) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 2.5, 6), woodMat);
+      pole.position.set(x, y + 1.25, z);
+      pole.castShadow = true;
+      parent.add(pole);
+
+      const lamp = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.38, 0.32),
+        new THREE.MeshBasicMaterial({ color: 0xffd27a })
+      );
+      lamp.position.set(x, y + 2.58, z);
+      parent.add(lamp);
+
+      const glow = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: warmGlowTex,
+          transparent: true,
+          opacity: 0.25,
+          depthWrite: false
+        })
+      );
+      glow.scale.set(2.4, 2.4, 1);
+      glow.position.set(x, y + 2.58, z);
+      parent.add(glow);
+      lanternGlowSprites.push(glow);
+
+      const light = new THREE.PointLight(0xffb85c, intensity * 0.15, 16, 1.8);
+      light.position.set(x, y + 2.5, z);
+      parent.add(light);
+      warmPointLights.push({ light, baseIntensity: intensity });
+    }
+
+    addLanternPost(bridgeGroup, -bridgeSpan / 2 + 0.4, 0.1, 1.45, 2.4);
+    addLanternPost(bridgeGroup, bridgeSpan / 2 - 0.4, 0.1, -1.45, 2.4);
+
+    // =========================================================================
+    // 9. COZY RIVERSIDE CAMPSITE (TENT, CAMPFIRE, LOG BENCH)
+    // =========================================================================
+    const campX = riverCenterX(18) + 12.5;
+    const campZ = 18;
+    const campY = getTerrainHeight(campX, campZ);
+    const campGroup = new THREE.Group();
+    campGroup.position.set(campX, campY, campZ);
+    scene.add(campGroup);
+
+    // Canvas A-Frame Tent
+    const tentMat = new THREE.MeshStandardMaterial({
+      color: 0xd9c298,
+      roughness: 0.88,
+      side: THREE.DoubleSide
+    });
+    const tentShape = new THREE.Shape();
+    tentShape.moveTo(-1.8, 0);
+    tentShape.lineTo(1.8, 0);
+    tentShape.lineTo(0, 2.35);
+    tentShape.closePath();
+    const tentGeo = new THREE.ExtrudeGeometry(tentShape, { depth: 3.4, bevelEnabled: false });
+    tentGeo.translate(0, 0, -1.7);
+    const tentMesh = new THREE.Mesh(tentGeo, tentMat);
+    tentMesh.position.set(2.4, 0, -1.4);
+    tentMesh.rotation.y = -0.65;
+    tentMesh.castShadow = true;
+    tentMesh.receiveShadow = true;
+    campGroup.add(tentMesh);
+
+    // Log Bench
+    const logGeo = new THREE.CylinderGeometry(0.32, 0.34, 3.2, 8);
+    logGeo.rotateZ(Math.PI / 2);
+    const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.9 });
+    const bench = new THREE.Mesh(logGeo, barkMat);
+    bench.position.set(-1.6, 0.32, 2.2);
+    bench.rotation.y = 0.45;
+    bench.castShadow = true;
+    bench.receiveShadow = true;
+    campGroup.add(bench);
+
+    // Campfire Stone Ring
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), rockMat);
+      stone.position.set(Math.cos(a) * 0.82, 0.16, Math.sin(a) * 0.82);
+      stone.castShadow = true;
+      campGroup.add(stone);
+    }
+
+    // Animated Campfire Flame Sprite + Warm PointLight
+    const flameSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: warmGlowTex,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false
+      })
+    );
+    flameSprite.scale.set(1.6, 2.2, 1);
+    flameSprite.position.set(0, 0.9, 0);
+    campGroup.add(flameSprite);
+
+    const campfireLight = new THREE.PointLight(0xff8f33, 2.8, 18, 1.5);
+    campfireLight.position.set(0, 1.2, 0);
+    campGroup.add(campfireLight);
+
+    addLanternPost(campGroup, -3.2, 0, -1.8, 2.2);
+
+    // =========================================================================
+    // 10. TREES (PINE & BROADLEAF) SCATTERED ON HILLSIDES
+    // =========================================================================
+    const pineMat1 = new THREE.MeshStandardMaterial({ color: 0x1f4d2d, roughness: 0.88 });
+    const pineMat2 = new THREE.MeshStandardMaterial({ color: 0x295e36, roughness: 0.86 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x3b7230, roughness: 0.84 });
+
+    function createPineTree(scale = 1) {
+      const g = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.3 * scale, 2.2 * scale, 6), barkMat);
+      trunk.position.y = 1.1 * scale;
+      trunk.castShadow = true;
+      g.add(trunk);
+
+      for (let i = 0; i < 3; i++) {
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry((1.85 - i * 0.42) * scale, (3.2 - i * 0.4) * scale, 7),
+          i % 2 === 0 ? pineMat1 : pineMat2
+        );
+        cone.position.y = (2.6 + i * 1.65) * scale;
+        cone.castShadow = true;
+        cone.receiveShadow = true;
+        g.add(cone);
+      }
+      return g;
+    }
+
+    function createBroadleafTree(scale = 1) {
+      const g = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * scale, 0.32 * scale, 2.6 * scale, 6), barkMat);
+      trunk.position.y = 1.3 * scale;
+      trunk.castShadow = true;
+      g.add(trunk);
+
+      const canopy = new THREE.Mesh(new THREE.DodecahedronGeometry(1.75 * scale, 1), leafMat);
+      canopy.position.y = 3.5 * scale;
+      canopy.scale.set(1.1, 0.9, 1.05);
+      canopy.castShadow = true;
+      canopy.receiveShadow = true;
+      g.add(canopy);
+      return g;
+    }
+
+    // Scatter trees naturally avoiding the river, bridge & campsite clearing
+    for (let i = 0; i < 95; i++) {
+      const x = (Math.random() - 0.5) * 112;
+      const z = -42 + Math.random() * 98;
+      const rcx = riverCenterX(z);
+      const rhw = riverHalfWidth(z);
+
+      if (Math.abs(x - rcx) < rhw + 2.6) continue;
+      if (Math.hypot(x - campX, z - campZ) < 8.5) continue;
+      if (Math.abs(z - bridgeZ) < 5.0 && Math.abs(x - bridgeCenterX) < bridgeSpan * 0.7) continue;
+
+      const y = getTerrainHeight(x, z);
+      if (y < 0.8 || y > 17.5) continue;
+
+      const scale = 0.85 + Math.random() * 0.65;
+      const tree = Math.random() < 0.72 ? createPineTree(scale) : createBroadleafTree(scale);
+      tree.position.set(x, y - 0.15, z);
+      tree.rotation.y = Math.random() * Math.PI * 2;
+      scene.add(tree);
+    }
+
+    // =========================================================================
+    // 11. FLOATING CLOUDS & EVENING FIREFLIES
+    // =========================================================================
+    const clouds = [];
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.95,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.88
+    });
+    for (let i = 0; i < 10; i++) {
+      const cg = new THREE.Group();
+      const puffs = 3 + Math.floor(Math.random() * 3);
+      for (let p = 0; p < puffs; p++) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(4 + Math.random() * 3.5, 10, 8), cloudMat);
+        m.position.set((p - puffs / 2) * 5.2, Math.random() * 1.4, (Math.random() - 0.5) * 3.5);
+        m.scale.set(1.2, 0.62, 0.95);
+        cg.add(m);
+      }
+      cg.position.set((Math.random() - 0.5) * 140, 36 + Math.random() * 14, -75 + Math.random() * 120);
+      cg.userData.speed = 0.7 + Math.random() * 0.8;
+      scene.add(cg);
+      clouds.push(cg);
+    }
+
+    // Fireflies (appear in Sunset & Evening moods)
+    const fireflies = [];
+    for (let i = 0; i < 42; i++) {
+      const f = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: fireflyGlowTex,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false
+        })
+      );
+      f.scale.set(0.75, 0.75, 1);
+      const z = -22 + Math.random() * 58;
+      const x = riverCenterX(z) + (Math.random() - 0.5) * 28;
+      const y = Math.max(getTerrainHeight(x, z), 0.3) + 1.0 + Math.random() * 2.8;
+      f.position.set(x, y, z);
+      f.userData = { baseX: x, baseY: y, baseZ: z, phase: Math.random() * Math.PI * 2 };
+      scene.add(f);
+      fireflies.push(f);
+    }
+
+    // =========================================================================
+    // 12. TIME OF DAY MOOD PRESETS
+    // =========================================================================
+    const MOODS = {
+      day: {
+        sky: skyTextures.day,
+        fogColor: 0xc8dfea,
+        fogDensity: 0.0062,
+        sunColor: 0xfff4d8,
+        sunIntensity: 2.2,
+        sunPos: [55, 72, 35],
+        hemiSky: 0xcbe6ff,
+        hemiGround: 0x455a36,
+        hemiIntensity: 0.9,
+        exposure: 1.08,
+        starOpacity: 0,
+        fireflyOpacity: 0,
+        lanternScale: 0.2,
+        waterColor: 0x1e6e7d,
+        cloudOpacity: 0.88
+      },
+      sunset: {
+        sky: skyTextures.sunset,
+        fogColor: 0xd08866,
+        fogDensity: 0.0074,
+        sunColor: 0xff9d5c,
+        sunIntensity: 2.0,
+        sunPos: [-65, 22, -18],
+        hemiSky: 0xf4a882,
+        hemiGround: 0x3b2c25,
+        hemiIntensity: 0.65,
+        exposure: 1.02,
+        starOpacity: 0.28,
+        fireflyOpacity: 0.55,
+        lanternScale: 0.72,
+        waterColor: 0x265466,
+        cloudOpacity: 0.75
+      },
+      evening: {
+        sky: skyTextures.evening,
+        fogColor: 0x0e1828,
+        fogDensity: 0.0085,
+        sunColor: 0x8faeff,
+        sunIntensity: 0.68,
+        sunPos: [-40, 58, 25],
+        hemiSky: 0x22365a,
+        hemiGround: 0x0e141c,
+        hemiIntensity: 0.42,
+        exposure: 0.95,
+        starOpacity: 0.92,
+        fireflyOpacity: 0.95,
+        lanternScale: 1.0,
+        waterColor: 0x0f2d42,
+        cloudOpacity: 0.25
+      }
+    };
+
+    function applyMood(moodKey) {
+      currentMood = moodKey;
+      const m = MOODS[moodKey];
+      skyMat.map = m.sky;
+      skyMat.needsUpdate = true;
+      scene.fog.color.setHex(m.fogColor);
+      scene.fog.density = m.fogDensity;
+      sunLight.color.setHex(m.sunColor);
+      sunLight.intensity = m.sunIntensity;
+      sunLight.position.set(...m.sunPos);
+      hemiLight.color.setHex(m.hemiSky);
+      hemiLight.groundColor.setHex(m.hemiGround);
+      hemiLight.intensity = m.hemiIntensity;
+      renderer.toneMappingExposure = m.exposure;
+      starMat.opacity = m.starOpacity;
+      waterMat.color.setHex(m.waterColor);
+      cloudMat.opacity = m.cloudOpacity;
+
+      lanternGlowSprites.forEach((s) => {
+        s.material.opacity = 0.2 + m.lanternScale * 0.75;
+      });
+      warmPointLights.forEach((obj) => {
+        obj.light.intensity = obj.baseIntensity * (0.15 + m.lanternScale * 1.15);
+      });
+    }
+
+    // =========================================================================
+    // 13. CAMERA PRESETS & UI CONTROLS
+    // =========================================================================
+    const PRESETS = {
+      overview: { pos: [42, 28, 56], target: [0, 2.5, -2] },
+      bend: { pos: [24, 9.5, 22], target: [riverCenterX(2), 0.5, 2] },
+      waterfall: { pos: [fallsX + 18, 12, -16], target: [fallsX, 8.5, fallsZ] },
+      bridge: { pos: [bridgeCenterX + 16, 7.5, bridgeZ + 14], target: [bridgeCenterX, 2.6, bridgeZ] },
+      pinegrove: { pos: [-32, 14, 18], target: [-14, 4.5, -6] },
+      campsite: { pos: [campX + 11, campY + 6.5, campZ + 11], target: [campX, campY + 1.2, campZ] }
+    };
+
+    function goToPreset(key) {
+      const p = PRESETS[key];
+      if (!p) return;
+      camTargetPos.set(...p.pos);
+      camTargetLook.set(...p.target);
+      camLerpActive = true;
+    }
+
+    // Mood buttons
+    document.querySelectorAll('.mood-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mood-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        applyMood(btn.dataset.mood);
+      });
+    });
+
+    // Camera preset buttons
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.preset-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        goToPreset(btn.dataset.preset);
+      });
+    });
+
+    // Play/Pause Water Flow toggle
+    const flowToggle = document.getElementById('flow-toggle');
+    const flowIcon = document.getElementById('flow-icon');
+    const flowText = document.getElementById('flow-text');
+    flowToggle.addEventListener('click', () => {
+      isFlowing = !isFlowing;
+      flowToggle.classList.toggle('active', isFlowing);
+      flowIcon.innerHTML = isFlowing ? '&#10074;&#10074;' : '&#9654;';
+      flowText.textContent = isFlowing ? 'Pause Water' : 'Play Water';
+    });
+
+    // Water Flow Speed slider
+    const speedSlider = document.getElementById('speed-slider');
+    const speedValue = document.getElementById('speed-value');
+    speedSlider.addEventListener('input', (e) => {
+      flowSpeed = parseFloat(e.target.value);
+      speedValue.textContent = `${flowSpeed.toFixed(1)}x`;
+    });
+
+    // Handle window resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 14. ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      // Update flowing river & waterfall (DOWNSTREAM & DOWNWARD)
+      if (isFlowing) {
+        waterTime += dt * flowSpeed;
+        // Positive V offset scrolls the rotated river plane toward +Z (away from the cliff/waterfall)
+        waterNormalTex.offset.y += dt * 0.24 * flowSpeed;
+        waterNormalTex.offset.x += dt * 0.03 * flowSpeed;
+        // Positive V offset on the upright waterfall plane scrolls downward into the plunge pool
+        waterfallMat.normalMap.offset.y += dt * 1.25 * flowSpeed;
+
+        // Real-time 3D vertex wave ripples on water surface traveling downstream (+Z)
+        const wp = waterGeo.attributes.position;
+        for (let i = 0; i < wp.count; i++) {
+          const bx = waterBasePos[i * 3];
+          const bz = waterBasePos[i * 3 + 2];
+          const wave =
+            Math.sin(bz * 0.35 - waterTime * 2.4 + bx * 0.2) * 0.08 +
+            Math.cos(bx * 0.45 + bz * 0.18 - waterTime * 1.8) * 0.05;
+          wp.setY(i, wave);
+        }
+        wp.needsUpdate = true;
+
+        // Gravity-driven falling droplets cascading downward from top of hill to plunge pool
+        const dp = dropletGeo.attributes.position;
+        for (let i = 0; i < dropletCount; i++) {
+          let dy = dp.getY(i) - dropletSpeeds[i] * dt * flowSpeed;
+          if (dy < 0.2) {
+            dy = fallsTopY - 0.3 + Math.random() * 1.2;
+            dp.setX(i, fallsX + (Math.random() - 0.5) * 7.2);
+            dp.setZ(i, fallsZ - 3.8 + Math.random() * 1.6);
+          } else {
+            // Outward drift matching the tilted waterfall slope toward the plunge pool (+Z)
+            dp.setZ(i, dp.getZ(i) + dt * 2.65 * flowSpeed);
+          }
+          dp.setY(i, dy);
+        }
+        dp.needsUpdate = true;
+      }
+
+      // Mist sprites rising gently at waterfall base
+      mistSprites.forEach((sp) => {
+        const u = sp.userData;
+        const cycle = (elapsed * u.speed * 0.4 + u.phase) % 1;
+        sp.position.y = 0.7 + cycle * 3.8;
+        sp.position.x = u.baseX + Math.sin(elapsed * 0.7 + u.phase) * 0.9;
+        sp.material.opacity = Math.sin(cycle * Math.PI) * 0.42;
+      });
+
+      // Drift clouds slowly
+      clouds.forEach((cg) => {
+        cg.position.x += dt * cg.userData.speed;
+        if (cg.position.x > 85) cg.position.x = -85;
+      });
+
+      // Flicker campfire flame & light
+      const flicker = 0.88 + Math.sin(elapsed * 11.5) * 0.08 + Math.cos(elapsed * 17.3) * 0.06;
+      flameSprite.scale.set(1.55 * flicker, 2.2 * flicker, 1);
+      campfireLight.intensity = 2.6 * flicker;
+
+      // Animate evening fireflies
+      const targetFireflyOp = MOODS[currentMood].fireflyOpacity;
+      fireflies.forEach((f) => {
+        const u = f.userData;
+        f.position.x = u.baseX + Math.sin(elapsed * 0.65 + u.phase) * 1.2;
+        f.position.y = u.baseY + Math.cos(elapsed * 0.9 + u.phase) * 0.65;
+        const pulse = 0.55 + Math.sin(elapsed * 2.6 + u.phase * 2) * 0.45;
+        f.material.opacity = targetFireflyOp * pulse;
+      });
+
+      // Smooth camera preset lerp
+      if (camLerpActive) {
+        camera.position.lerp(camTargetPos, dt * 3.2);
+        controls.target.lerp(camTargetLook, dt * 3.2);
+        if (
+          camera.position.distanceTo(camTargetPos) < 0.15 &&
+          controls.target.distanceTo(camTargetLook) < 0.15
+        ) {
+          camLerpActive = false;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // Start animation loop
+    applyMood('day');
+    animate();
+  </script>
+</body>
+</html>
