@@ -15,7 +15,6 @@
   }
   canvas { display: block; width: 100%; height: 100%; }
 
-  /* Floating Glassmorphic Dark & Gold HUD */
   #hud {
     position: absolute; top: 16px; left: 16px;
     background: rgba(14, 16, 26, 0.80);
@@ -164,7 +163,6 @@
   }
   #status-box strong { color: #f4d282; }
 
-  /* Fullscreen Drag & Drop Overlay */
   #drop-overlay {
     position: fixed;
     inset: 0;
@@ -201,7 +199,6 @@
     color: rgba(255, 246, 230, 0.78);
   }
 
-  /* Message Toast (no alert()) */
   #toast {
     position: fixed;
     bottom: 20px;
@@ -236,7 +233,6 @@
 </head>
 <body>
 
-<!-- Drag-and-Drop Overlay -->
 <div id="drop-overlay">
   <div class="drop-card">
     <h2>Drop .GLB / .GLTF Character Here</h2>
@@ -244,13 +240,10 @@
   </div>
 </div>
 
-<!-- Toast Feedback -->
 <div id="toast"></div>
 
-<!-- Hidden File Picker -->
 <input type="file" id="file-input" accept=".glb,.gltf" style="display:none;" />
 
-<!-- Floating Glassmorphic HUD -->
 <div id="hud">
   <h1>The Grand Imperial — NPC Loader</h1>
   <p class="subtitle">Drag &amp; drop any .GLB / .GLTF from Mixamo, Ready Player Me, or Sketchfab</p>
@@ -260,7 +253,6 @@
     <button id="btn-reset">Clear / Reset</button>
   </div>
 
-  <!-- Animation Controls -->
   <div class="section">
     <div class="section-title">Animations</div>
     <select id="anim-select" disabled>
@@ -276,7 +268,6 @@
     <input type="range" id="slider-speed" min="0.1" max="2.5" step="0.1" value="1.0" />
   </div>
 
-  <!-- Transform Controls -->
   <div class="section">
     <div class="section-title">Transform</div>
     <div class="slider-row">
@@ -292,7 +283,6 @@
     <input type="range" id="slider-rot" min="0" max="360" step="1" value="0" />
   </div>
 
-  <!-- Camera Presets -->
   <div class="section">
     <div class="section-title">Camera Presets</div>
     <div class="btn-row">
@@ -303,7 +293,6 @@
     </div>
   </div>
 
-  <!-- Scene & Lighting -->
   <div class="section">
     <div class="section-title">Lighting &amp; Scene</div>
     <div class="btn-row">
@@ -315,14 +304,12 @@
     </div>
   </div>
 
-  <!-- Diagnostics Status -->
   <div id="status-box">
     <strong>Status:</strong> Ready on pedestal<br />
     Drop a <strong>.glb</strong> or <strong>.gltf</strong> file anywhere to preview it with realistic lobby lighting.
   </div>
 </div>
 
-<!-- Three.js Import Map -->
 <script type="importmap">
 {
   "imports": {
@@ -337,7 +324,6 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-// ---------- Scene & Renderer Setup ----------
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x281e17);
 scene.fog = new THREE.FogExp2(0x281e17, 0.032);
@@ -367,7 +353,6 @@ controls.update();
 const clock = new THREE.Clock();
 const gltfLoader = new GLTFLoader();
 
-// ---------- Procedural Lobby Textures ----------
 function makeMarbleTexture(base = '#f2e8d5', vein = '#c3ae90', repX = 4, repY = 4) {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 512;
@@ -404,7 +389,6 @@ function makeRunnerTexture() {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#731624';
   ctx.fillRect(0, 0, 512, 256);
-  // Subtle woven carpet texture
   for (let i = 0; i < 2500; i++) {
     ctx.fillStyle = `rgba(255,220,180,${Math.random() * 0.035})`;
     ctx.fillRect(Math.random() * 512, Math.random() * 256, 2, 2);
@@ -419,12 +403,10 @@ function makeRunnerTexture() {
   return tex;
 }
 
-// ---------- Shared Materials ----------
 const goldMat = new THREE.MeshStandardMaterial({ color: 0xe3b857, metalness: 0.9, roughness: 0.22 });
 const sandstoneMat = new THREE.MeshStandardMaterial({ color: 0xdfccb0, roughness: 0.56 });
 const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x422b1e, roughness: 0.62 });
 
-// ---------- Grand Marble Hotel Lobby Vignette ----------
 const floor = new THREE.Mesh(
   new THREE.CylinderGeometry(8.8, 9.2, 0.28, 64),
   new THREE.MeshStandardMaterial({
@@ -437,7 +419,6 @@ floor.position.y = -0.14;
 floor.receiveShadow = true;
 scene.add(floor);
 
-// Plush burgundy carpet runner with gold border
 const runner = new THREE.Mesh(
   new THREE.PlaneGeometry(7.2, 2.2),
   new THREE.MeshStandardMaterial({ map: makeRunnerTexture(), roughness: 0.88 })
@@ -447,7 +428,6 @@ runner.position.set(0, 0.004, 0);
 runner.receiveShadow = true;
 scene.add(runner);
 
-// Curved lobby backdrop wall with wainscot
 const backWall = new THREE.Mesh(
   new THREE.CylinderGeometry(6.6, 6.6, 5.6, 48, 1, true, Math.PI * 0.55, Math.PI * 0.9),
   new THREE.MeshStandardMaterial({ color: 0x52362a, roughness: 0.78, side: THREE.BackSide })
@@ -455,7 +435,6 @@ const backWall = new THREE.Mesh(
 backWall.position.y = 2.8;
 scene.add(backWall);
 
-// Sandstone columns with brass rings and glowing sconces
 const colCoords = [
   [-4.1, -2.5], [-1.7, -3.55], [1.7, -3.55], [4.1, -2.5]
 ];
@@ -474,7 +453,6 @@ colCoords.forEach(([cx, cz]) => {
   capRing.position.set(cx, 5.15, cz);
   scene.add(capRing);
 
-  // Soft glowing wall sconce fixture
   const sconceGlow = new THREE.Mesh(
     new THREE.SphereGeometry(0.11, 14, 12),
     new THREE.MeshBasicMaterial({ color: 0xffe4a8 })
@@ -483,7 +461,6 @@ colCoords.forEach(([cx, cz]) => {
   scene.add(sconceGlow);
 });
 
-// Recessed overhead chandelier ring glow
 const chandelier = new THREE.Mesh(
   new THREE.TorusGeometry(1.4, 0.055, 12, 48),
   goldMat
@@ -502,7 +479,6 @@ for (let i = 0; i < 8; i++) {
   scene.add(bulb);
 }
 
-// ---------- Subtle Placeholder Pedestal Indicator ----------
 const placeholderGroup = new THREE.Group();
 const outerRing = new THREE.Mesh(
   new THREE.RingGeometry(0.58, 0.65, 48),
@@ -520,7 +496,6 @@ innerDisc.rotation.x = -Math.PI / 2;
 innerDisc.position.y = 0.01;
 placeholderGroup.add(innerDisc);
 
-// Subtle vertical holographic silhouette marker
 const markerRing = new THREE.Mesh(
   new THREE.TorusGeometry(0.28, 0.008, 8, 32),
   new THREE.MeshBasicMaterial({ color: 0xf4d282, transparent: true, opacity: 0.45 })
@@ -531,13 +506,11 @@ placeholderGroup.add(markerRing);
 
 scene.add(placeholderGroup);
 
-// Toggleable Floor Grid
 const floorGrid = new THREE.GridHelper(14, 28, 0xd4af63, 0x5c4f3d);
 floorGrid.position.y = 0.008;
 floorGrid.visible = false;
 scene.add(floorGrid);
 
-// ---------- Three-Point Studio + Lobby Lighting ----------
 const hemiLight = new THREE.HemisphereLight(0xd9e6ff, 0x4b3322, 0.72);
 scene.add(hemiLight);
 
@@ -560,9 +533,8 @@ const lobbyPoint = new THREE.PointLight(0xffd28a, 1.8, 12, 1.5);
 lobbyPoint.position.set(0, 4.1, 0);
 scene.add(lobbyPoint);
 
-// ---------- Loaded Model State ----------
-let modelRoot = null;       // Wrapper group for scale/rotation transforms
-let baseScale = 1;          // Normalized scale to 1.75m height
+let modelRoot = null;
+let baseScale = 1;
 let mixer = null;
 let actions = [];
 let currentAction = null;
@@ -658,7 +630,6 @@ function loadGLBFile(file) {
         }
       });
 
-      // Compute Box3 & normalize height to ~1.75m
       const box = new THREE.Box3().setFromObject(sceneObj);
       const size = new THREE.Vector3();
       const center = new THREE.Vector3();
@@ -669,7 +640,6 @@ function loadGLBFile(file) {
       baseScale = size.y > 0.0001 ? targetHeight / size.y : 1;
       sceneObj.scale.setScalar(baseScale);
 
-      // Recompute bounds after scaling to center horizontally & ground feet at y = 0
       const scaledBox = new THREE.Box3().setFromObject(sceneObj);
       const scaledCenter = new THREE.Vector3();
       scaledBox.getCenter(scaledCenter);
@@ -684,7 +654,6 @@ function loadGLBFile(file) {
       currentModelHeight = targetHeight;
       placeholderGroup.visible = false;
 
-      // Setup AnimationMixer if embedded clips exist
       const clips = gltf.animations || [];
       if (clips.length > 0) {
         mixer = new THREE.AnimationMixer(sceneObj);
@@ -724,7 +693,6 @@ function loadGLBFile(file) {
   );
 }
 
-// ---------- Drag-and-Drop Handlers ----------
 const dropOverlay = document.getElementById('drop-overlay');
 let dragCounter = 0;
 
@@ -753,7 +721,6 @@ window.addEventListener('drop', (e) => {
   }
 });
 
-// File Picker Button
 const fileInput = document.getElementById('file-input');
 document.getElementById('btn-load').addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', (e) => {
@@ -768,7 +735,6 @@ document.getElementById('btn-reset').addEventListener('click', () => {
   showToast('Scene reset.');
 });
 
-// ---------- Animation Controls ----------
 animSelect.addEventListener('change', (e) => {
   const idx = parseInt(e.target.value, 10);
   if (!isNaN(idx) && actions[idx]) {
@@ -796,7 +762,6 @@ sliderSpeed.addEventListener('input', (e) => {
   if (mixer && isPlaying) mixer.timeScale = animSpeed;
 });
 
-// ---------- Transform Sliders ----------
 sliderScale.addEventListener('input', (e) => {
   const mult = parseFloat(e.target.value);
   valScale.textContent = `${mult.toFixed(2)}x`;
@@ -809,7 +774,6 @@ sliderRot.addEventListener('input', (e) => {
   if (modelRoot) modelRoot.rotation.y = THREE.MathUtils.degToRad(deg);
 });
 
-// ---------- Lighting Mood & Checkboxes ----------
 let isEvening = false;
 document.getElementById('btn-mood').addEventListener('click', (e) => {
   isEvening = !isEvening;
@@ -844,7 +808,6 @@ document.getElementById('chk-shadows').addEventListener('change', (e) => {
   });
 });
 
-// ---------- Camera Presets ----------
 let camGoal = null;
 let targetGoal = null;
 
@@ -865,14 +828,12 @@ controls.addEventListener('start', () => {
   targetGoal = null;
 });
 
-// ---------- Resize Handler ----------
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// ---------- Render Loop ----------
 function animate() {
   requestAnimationFrame(animate);
   const dt = clock.getDelta();
