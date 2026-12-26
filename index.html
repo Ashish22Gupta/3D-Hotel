@@ -13,7 +13,7 @@ html,body{width:100%;height:100%;overflow:hidden;margin:0;background:#0d0a08;tou
 .card{position:fixed;background:rgba(18,13,10,.9);border:1px solid rgba(212,175,55,.55);border-radius:12px;color:#f6e7c1;z-index:20}
 #where{left:12px;top:12px;padding:8px 14px;font-size:13px}
 #where b{font-family:Georgia,serif;color:#f3d77c;font-size:15px;display:block}
-#help{right:12px;top:12px;padding:8px 12px;font-size:12px;line-height:1.6;max-width:min(300px,52vw)}
+#help{right:12px;top:60px;padding:8px 12px;font-size:12px;line-height:1.6;max-width:min(300px,52vw)}
 #prompts{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:8px;z-index:21;flex-wrap:wrap;justify-content:center;width:96vw;pointer-events:none}
 #prompts button{pointer-events:auto;background:rgba(22,16,11,.93);color:#f6e7c1;border:1px solid #d4af37;border-radius:999px;padding:11px 18px;font-size:14px;cursor:pointer}
 #prompts kbd{background:#d4af37;color:#171006;border-radius:5px;padding:1px 7px;margin-right:8px;font-weight:700}
@@ -44,6 +44,9 @@ html,body{width:100%;height:100%;overflow:hidden;margin:0;background:#0d0a08;tou
 #pad button.on{background:#d4af37;color:#171006}
 @media (max-width:760px){#prompts{bottom:142px!important}#talk{bottom:200px!important}}
 @media (hover:none),(pointer:coarse){#prompts kbd{display:none}}
+#gh{position:fixed;right:12px;top:12px;z-index:95;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(18,13,10,.85);border:1px solid rgba(212,175,55,.55);color:#f6e7c1}
+#gh:hover,#gh:focus-visible{background:#d4af37;color:#171006}
+#gh svg{fill:currentColor}
 #load{position:fixed;inset:0;z-index:99;background:#0d0a08;color:#f3d77c;display:flex;align-items:center;justify-content:center;font:18px Georgia;text-align:center;padding:20px}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}</script>
@@ -52,6 +55,7 @@ html,body{width:100%;height:100%;overflow:hidden;margin:0;background:#0d0a08;tou
  <div id="hx-labels"></div>
  <div id="where" class="card" hidden></div>
  <div id="help" class="card" hidden></div>
+ <a id="gh" href="https://github.com/Ashish22Gupta" target="_blank" rel="noopener noreferrer" aria-label="Ashish on GitHub" title="Ashish on GitHub"><svg version="1.1" width="22" height="22" viewBox="0 0 16 16" class="octicon octicon-mark-github" aria-hidden="true" data-component="Octicon"><path d="M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-.515-.172-1.609.063-2.062.625-.078 1.468.25 1.968.703.594-.187 1.219-.281 1.985-.281.765 0 1.39.094 1.953.265.484-.437 1.344-.765 1.969-.687.218.422.25 1.515.046 2.047.5.593.766 1.39.766 2.203 0 1.922-1.453 3.375-3.547 3.64.531.344.89 1.094.89 1.954v1.625c0 .468.391.734.86.547C13.781 14.359 16 11.53 16 8.03 16 3.61 12.406 0 7.984 0 3.563 0 0 3.61 0 8.031a7.88 7.88 0 0 0 5.172 7.422c.422.156.828-.125.828-.547v-1.25c-.219.094-.5.156-.75.156-1.031 0-1.64-.562-2.078-1.609-.172-.422-.36-.672-.719-.719-.187-.015-.25-.093-.25-.187 0-.188.313-.328.625-.328.453 0 .844.281 1.25.86.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656"></path></svg></a>
  <div id="talk" class="card" hidden><b></b><span></span></div>
  <div id="prompts"></div>
  <div id="pad" hidden><button data-k="KeyW" aria-label="Forward">▲</button><button data-k="KeyA" aria-label="Left">◀</button><button data-k="KeyS" aria-label="Back">▼</button><button data-k="KeyD" aria-label="Right">▶</button></div>
@@ -11043,7 +11047,7 @@ scene.add(shelfGroup);
 
 // ---------- Utility Cart ----------
 const cartGroup = new THREE.Group();
-cartGroup.position.set(2.35, 0, 1.95);
+cartGroup.position.set(-1.5, 0, 1.5);
 const cartShelf1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.04, 0.5), steelMat);
 cartShelf1.position.y = 0.8;
 cartGroup.add(cartShelf1);
@@ -11061,7 +11065,7 @@ for (let x of [-0.35, 0.35]) {
   }
 }
 cartGroup.add(makeBox(0, 0, 0xffffff, 'SUGAR'));
-scene.add(cartGroup);
+
 
 // ---------- Realistic Fire Extinguisher ----------
 const extGroup = new THREE.Group();
